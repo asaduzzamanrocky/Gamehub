@@ -636,24 +636,7 @@ if (renderer) {
   const swCore = mesh(new THREE.IcosahedronGeometry(0.9, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(C.yellow).multiplyScalar(1.4), wireframe: true, toneMapped: false }));
   swarm.add(swCore);
 
-  /* ---------- 5. the trophy ---------- */
-  const CUP_Z = -152;
-  const cup = new THREE.Group(); scene.add(cup);
-  const prof = [[0, 0], [0.92, 0], [0.92, 0.2], [0.72, 0.24], [0.56, 0.42], [0.22, 0.58], [0.15, 0.95], [0.2, 1.25], [0.36, 1.4], [0.7, 1.64], [0.9, 2.05], [1.0, 2.65], [0.93, 2.68], [0.85, 2.1], [0.62, 1.75], [0, 1.66]].map(([x, y]) => new THREE.Vector2(x, y));
-  const gold = new THREE.MeshStandardMaterial({ color: 0xffcf4a, metalness: 1, roughness: 0.28, envMapIntensity: 0.9 });
-  const trophy = new THREE.Group();
-  trophy.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 80), gold));
-  [-1, 1].forEach((s) => { const h = mesh(new THREE.TorusGeometry(0.42, 0.07, 14, 40, Math.PI), gold, s * 0.92, 2.05, 0); h.rotation.z = -s * Math.PI / 2; trophy.add(h); });
-  trophy.add(mesh(new THREE.SphereGeometry(0.12, 24, 16), neon(C.yellow, 1.6), 0, 2.3, 0));
-  trophy.position.y = 0.9; cup.add(trophy);
-  cup.add(mesh(RB(1.9, 0.9, 1.9, 0.08), plastic(0x0c0b14, 0.35, 0.3), 0, 0.45, 0));
-  const plaque = mesh(new THREE.BoxGeometry(1.9, 0.05, 0.05), neon(C.yellow, 2.4), 0, 0.88, 0.96); cup.add(plaque);
-  const orbits = [0, 1, 2].map((i) => { const o = mesh(new THREE.TorusGeometry(1.9 + i * 0.35, 0.018, 8, 140), neon([C.pink, C.cyan, C.yellow][i], 2.4), 0, 2.4, 0); cup.add(o); return o; });
-  const spN = 260, spP = new Float32Array(spN * 3);
-  for (let i = 0; i < spN; i++) { spP[i * 3] = (Math.random() - 0.5) * 6; spP[i * 3 + 1] = Math.random() * 6; spP[i * 3 + 2] = (Math.random() - 0.5) * 6; }
-  const spG = new THREE.BufferGeometry(); spG.setAttribute("position", new THREE.BufferAttribute(spP, 3));
-  const sparks = new THREE.Points(spG, new THREE.PointsMaterial({ color: new THREE.Color(C.yellow).multiplyScalar(1.3), size: 0.05, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
-  cup.add(sparks);
+  const CUP_Z = -152; // end-of-path reference for the finale camera
 
   /* ---------- 6. finale: a giant neon knot over the arena ---------- */
   const knot = new THREE.Group(); knot.position.set(0, 8, -198); scene.add(knot);
@@ -674,8 +657,6 @@ if (renderer) {
     shelf.rotation.y = m ? 0 : -0.25;
     shelf.scale.setScalar(m ? 0.62 : 1.0);
     swarm.position.set(m ? 0 : 3.6, m ? 5.0 : 3.0, PR_Z);
-    cup.position.set(m ? 0 : 3.1, m ? 2.2 : 0, CUP_Z);
-    cup.scale.setScalar(m ? 0.75 : 1);
   }
   layout();
 
@@ -688,7 +669,6 @@ if (renderer) {
     shelf:    (m) => m ? { p: V(0, 3.0, SHELF_Z + 12), t: V(0, 1.6, SHELF_Z) } : { p: V(0, 3.0, SHELF_Z + 11.5), t: V(2.4, 2.8, SHELF_Z) },
     lounge:   (m) => ({ p: V(0, 4.5, -128), t: V(0, 11, -170) }),
     prices:   (m) => m ? { p: V(0, 3.2, PR_Z + 12), t: V(0, 2.8, PR_Z) } : { p: V(0, 3.0, PR_Z + 10.5), t: V(1.6, 3.0, PR_Z) },
-    cup:      (m) => m ? { p: V(0, 3.0, CUP_Z + 10), t: V(0, 3.4, CUP_Z) } : { p: V(0, 2.6, CUP_Z + 9.2), t: V(1.3, 2.4, CUP_Z) },
     book:     (m) => ({ p: V(0, 13, CUP_Z - 8), t: V(0, 6, -176) }),
   };
   let anchors = [];
@@ -845,13 +825,6 @@ if (renderer) {
     });
     swPads.instanceMatrix.needsUpdate = true; coins.instanceMatrix.needsUpdate = true;
     swCore.rotation.set(t * 0.3, t * 0.4, 0);
-
-    // cup
-    trophy.rotation.y = t * 0.6;
-    orbits.forEach((o, i) => { o.rotation.x = Math.PI / 2 + Math.sin(t * 0.5 + i) * 0.5; o.rotation.y = t * (0.3 + i * 0.15); });
-    const arr = spG.attributes.position.array;
-    for (let i = 0; i < spN; i++) { arr[i * 3 + 1] += dt * (0.4 + (i % 5) * 0.12); if (arr[i * 3 + 1] > 6) arr[i * 3 + 1] = 0; }
-    spG.attributes.position.needsUpdate = true;
 
     knot.rotation.set(t * 0.15, t * 0.2, 0);
     arches.forEach((a, i) => { a.rotation.z = Math.sin(t * 0.3 + i) * 0.05; });

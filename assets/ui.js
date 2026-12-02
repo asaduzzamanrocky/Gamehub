@@ -1,9 +1,8 @@
-/* Joypit page UI: nav, reveals, counters, marquee, station carousel state, countdown, WhatsApp booking.
+/* Joypit page UI: nav, reveals, counters, marquee, station carousel state, WhatsApp booking.
    The 3D scene (world.js) reads window.JOYPIT.station (0..5, fractional while scrolling). */
 (function () {
   /* ===== SETTINGS: change these ===== */
   var WHATSAPP_NUMBER = "8801XXXXXXXXX";          // country code + number, no + or spaces
-  var CUP_DATE = "2027-01-15T18:00:00+06:00";      // tournament start
   /* ================================== */
 
   document.documentElement.classList.add("js");
@@ -91,16 +90,6 @@
     secs.forEach(function (s, i) { if (s && s.offsetTop <= y) k = i; });
     links.forEach(function (a, i) { a.classList.toggle("active", i === k); });
   }, { passive: true });
-
-  /* countdown */
-  var target = new Date(CUP_DATE).getTime();
-  function pad(n) { return String(n).padStart(2, "0"); }
-  function tick() {
-    var d = Math.max(0, target - Date.now());
-    $("cdD").textContent = pad(Math.floor(d / 864e5)); $("cdH").textContent = pad(Math.floor(d % 864e5 / 36e5));
-    $("cdM").textContent = pad(Math.floor(d % 36e5 / 6e4)); $("cdS").textContent = pad(Math.floor(d % 6e4 / 1e3));
-  }
-  tick(); setInterval(tick, 1000);
 
   /* booking -> WhatsApp */
   var fDate = $("fDate"); fDate.min = new Date().toISOString().split("T")[0];

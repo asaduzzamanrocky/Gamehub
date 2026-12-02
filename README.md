@@ -4,7 +4,7 @@ Static website for Joypit, a gaming lounge in Barishal. Plain HTML, CSS and Java
 
 ## Before going live
 - Put the lounge's WhatsApp number in `WHATSAPP_NUMBER` at the top of `assets/ui.js`.
-- Check prices, opening hours, the tournament date (`CUP_DATE`) and the street address.
+- Check prices, opening hours and the street address.
 
 ## Hosting
 - **Vercel / Netlify / Cloudflare Pages:** deploy the folder as a static site. Security headers are set in `vercel.json` (Vercel) and `_headers` (Netlify / Cloudflare).
