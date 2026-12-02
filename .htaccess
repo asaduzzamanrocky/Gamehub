@@ -1,0 +1,40 @@
+# Joypit security settings for Apache / cPanel hosting (most Bangladeshi shared hosts)
+
+# 1. No folder listings
+Options -Indexes
+
+# 2. Block hidden files (.env, .git, .htaccess ...) and backup/config/source files
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+<FilesMatch "\.(env|bak|backup|old|orig|save|swp|sql|log|ini|conf|config|yml|yaml|toml|lock|map|zip|tar|gz|7z|rar|psd|md)$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 /\.git
+
+# 3. Force HTTPS
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# 4. Security headers
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-CJ9x5taU+2f9i84pDPV2dYX2Vf3V/z2EAzutiUWxpDE='; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Cross-Origin-Resource-Policy "same-origin"
+  # Turn on only after HTTPS works on the domain:
+  # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header unset X-Powered-By
+  Header unset Server
+</IfModule>
+ServerSignature Off
+
+# 5. Correct file types for the 3D models and fonts
+AddType model/gltf-binary .glb
+AddType font/woff2 .woff2

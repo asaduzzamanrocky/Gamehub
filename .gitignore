@@ -1,0 +1,11 @@
+# never commit secrets, local builds or OS junk
+.env
+.env.*
+*.pem
+*.key
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+*.zip
+*.bak
