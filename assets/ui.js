@@ -91,6 +91,27 @@
     links.forEach(function (a, i) { a.classList.toggle("active", i === k); });
   }, { passive: true });
 
+
+  /* bat scroller: icon slides down the right edge with the page, and can be dragged or clicked */
+  (function () {
+    var bar = $("batScroll"), icon = $("batIcon"), fill = $("batFill");
+    if (!bar) return;
+    var max = function () { return document.documentElement.scrollHeight - innerHeight; };
+    function draw() {
+      var p = max() > 0 ? Math.min(1, Math.max(0, scrollY / max())) : 0, h = bar.clientHeight;
+      icon.style.top = (p * h) + "px"; fill.style.height = (p * h) + "px";
+    }
+    function jump(e) {
+      var r = bar.getBoundingClientRect(), p = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      scrollTo({ top: p * max(), behavior: "instant" });
+    }
+    var dragging = false;
+    bar.addEventListener("pointerdown", function (e) { dragging = true; bar.classList.add("drag"); bar.setPointerCapture(e.pointerId); jump(e); e.preventDefault(); });
+    bar.addEventListener("pointermove", function (e) { if (dragging) jump(e); });
+    ["pointerup", "pointercancel"].forEach(function (ev) { bar.addEventListener(ev, function () { dragging = false; bar.classList.remove("drag"); }); });
+    addEventListener("scroll", draw, { passive: true }); addEventListener("resize", draw); draw();
+  })();
+
   /* booking -> WhatsApp */
   var fDate = $("fDate"); fDate.min = new Date().toISOString().split("T")[0];
   document.querySelectorAll("[data-pick]").forEach(function (a) {
