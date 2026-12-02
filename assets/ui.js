@@ -1,4 +1,4 @@
-/* Joypit page UI: nav, reveals, counters, marquee, station carousel state, WhatsApp booking.
+/* Batcave Gaming Lounge page UI: nav, reveals, counters, marquee, station carousel state, WhatsApp booking.
    The 3D scene (world.js) reads window.JOYPIT.station (0..5, fractional while scrolling). */
 (function () {
   /* ===== SETTINGS: change these ===== */
@@ -97,7 +97,7 @@
     a.addEventListener("click", function () { $("fStation").value = a.getAttribute("data-pick"); });
   });
   var wa = "https://wa.me/" + WHATSAPP_NUMBER;
-  $("waFloat").href = wa + "?text=" + encodeURIComponent("Hi Joypit! I want to book a station.");
+  $("waFloat").href = wa + "?text=" + encodeURIComponent("Hi Batcave! I want to book a station.");
   $("waFloat").target = "_blank"; $("waFloat").rel = "noopener";
   var sending = false;
   $("bookForm").addEventListener("submit", function (e) {
@@ -118,7 +118,7 @@
     document.querySelectorAll("#bookForm [aria-invalid]").forEach(function (el) { el.removeAttribute("aria-invalid"); });
     if (problem) { var bad = $(problem[0]); bad.setAttribute("aria-invalid", "true"); bad.focus(); $("formNote").textContent = problem[1]; return; }
     sending = true; setTimeout(function () { sending = false; }, 5000);   // one booking per 5 seconds from this page
-    var msg = "New booking - Joypit Barishal\nName: " + v("fName") + "\nPhone: " + v("fPhone") + "\nStation: " + v("fStation") +
+    var msg = "New booking - Batcave Gaming Lounge, Barishal\nName: " + v("fName") + "\nPhone: " + v("fPhone") + "\nStation: " + v("fStation") +
       "\nPlayers: " + players + "\nDate: " + v("fDate") + "\nTime: " + v("fTime");
     var url = wa + "?text=" + encodeURIComponent(msg);
     // open WhatsApp in a new tab without giving it access to this page (never navigates the site away)

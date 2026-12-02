@@ -1,6 +1,6 @@
-# Joypit gaming lounge — Barishal
+# Batcave Gaming Lounge — Barishal
 
-Static website for Joypit, a gaming lounge in Barishal. Plain HTML, CSS and JavaScript with three.js and GSAP bundled in `assets/vendor`; no build step, no server, no database.
+Static website for Batcave Gaming Lounge, a gaming lounge in Barishal. Plain HTML, CSS and JavaScript with three.js and GSAP bundled in `assets/vendor`; no build step, no server, no database.
 
 ## Before going live
 - Put the lounge's WhatsApp number in `WHATSAPP_NUMBER` at the top of `assets/ui.js`.

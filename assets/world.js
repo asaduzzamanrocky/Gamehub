@@ -1,4 +1,4 @@
-// Joypit 3D world: one fixed WebGL scene behind the page. The camera flies along a path keyed to the
+// Batcave Gaming Lounge world: one fixed WebGL scene behind the page. The camera flies along a path keyed to the
 // page's sections as you scroll; every model is built from code (no downloads), lit by a studio
 // environment and finished with bloom.
 import * as THREE from "three";

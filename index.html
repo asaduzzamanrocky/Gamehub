@@ -3,13 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Joypit: gaming lounge in Barishal</title>
-<meta name="description" content="Joypit gaming lounge in Barishal: PlayStation 5, Xbox, Nintendo Switch, RTX gaming PCs, VR and racing rigs by the hour.">
+<title>Batcave Gaming Lounge | Barishal</title>
+<meta name="description" content="Batcave Gaming Lounge in Barishal: PlayStation 5, Xbox, Nintendo Switch, RTX gaming PCs, VR and racing rigs by the hour.">
 <meta name="theme-color" content="#05040b">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CJ9x5taU+2f9i84pDPV2dYX2Vf3V/z2EAzutiUWxpDE='; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png" sizes="512x512">
+<link rel="icon" href="favicon-48.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#05040b">
+<meta property="og:title" content="Batcave Gaming Lounge | Barishal">
+<meta property="og:image" content="favicon.png">
 <link rel="preload" href="assets/fonts/orbitron-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/style.css">
@@ -24,6 +29,7 @@
 
 <!-- loader -->
 <div class="loader" id="loader" aria-hidden="true">
+  <img class="loader__logo" src="assets/logo-batcave-lg.webp" alt="" width="320" height="200">
   <div class="loader__ring"></div>
   <p class="loader__txt">LOADING ARENA <span id="loadPct">0</span>%</p>
 </div>
@@ -33,7 +39,7 @@
 <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
-  <a href="#home" class="logo"><span class="logo__mark"></span>JOY<b>PIT</b></a>
+  <a href="#home" class="logo" aria-label="Batcave Gaming Lounge, back to top"><img src="assets/logo-batcave.webp" alt="Batcave Gaming Lounge" width="80" height="50"></a>
   <nav class="nav__links" id="navLinks" aria-label="Main">
     <a href="#stations">Stations</a>
     <a href="#genres">Genres</a>
@@ -55,7 +61,7 @@
           <span class="line"><span class="glitch" data-text="LEVEL UP">LEVEL UP</span></span>
           <span class="line"><span class="grad">YOUR GAME.</span></span>
         </h1>
-        <p class="lead reveal">Joypit is Barishal's new gaming lounge: PS5, Xbox, Switch, RTX gaming PCs, VR and racing rigs under one neon roof. Walk in or book a station from <b>৳100 an hour</b>.</p>
+        <p class="lead reveal">Batcave is Barishal's new gaming lounge: PS5, Xbox, Switch, RTX gaming PCs, VR and racing rigs under one neon roof. Walk in or book a station from <b>৳100 an hour</b>.</p>
         <div class="btn-row reveal">
           <a href="#book" class="btn btn--neon">Book a station <span aria-hidden="true">→</span></a>
           <a href="#stations" class="btn btn--ghost">See the stations</a>
@@ -173,7 +179,7 @@
   <section class="sec lounge" id="lounge" data-cam="lounge">
     <div class="wrap">
       <div class="head reveal">
-        <p class="kicker">Inside Joypit</p>
+        <p class="kicker">Inside the Batcave</p>
         <h2 class="h2">Built for <span class="grad">long sessions</span></h2>
       </div>
       <div class="perks">
@@ -221,8 +227,7 @@
       </div>
     </div>
     <footer class="foot">
-      <p>© <span id="yr"></span> Joypit gaming lounge, Barishal</p>
-      <p><a href="credits.html">Credits</a></p>
+      <p>© <span id="yr"></span> Batcave Gaming Lounge, Barishal</p>
     </footer>
   </section>
 </main>
