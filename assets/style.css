@@ -24,7 +24,9 @@ body { background: var(--bg); color: var(--ink); font: 17px/1.65 "Inter", system
 a { color: inherit; text-decoration: none; }
 img, svg { display: block; }
 
-#world { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
+#world { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; opacity: 0; transition: opacity 1.2s ease; }
+.world-ready #world, .no-webgl #world { opacity: 1; }
+body:not(.world-ready) { background: radial-gradient(ellipse at 50% 30%, #1a0b2e 0%, #05040b 65%) fixed; }
 .vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none;
   background: radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(0,0,0,.65)); }
 .cursor-glow { position: fixed; z-index: 2; width: 420px; height: 420px; border-radius: 50%; pointer-events: none;
@@ -298,9 +300,9 @@ main, .nav, .wa { position: relative; z-index: 3; }
 /* bat scroller (replaces the browser scrollbar) */
 html { scrollbar-width: none; }
 html::-webkit-scrollbar { display: none; }
-.batscroll { position: fixed; z-index: 16; right: 14px; top: 100px; bottom: 100px; width: 4px; border-radius: 4px; background: rgba(255,255,255,.08); cursor: pointer; touch-action: none; }
+.batscroll { position: fixed; z-index: 16; right: 26px; top: 100px; bottom: 100px; width: 4px; border-radius: 4px; background: rgba(255,255,255,.08); cursor: pointer; touch-action: none; }
 .batscroll::before { content: ""; position: absolute; inset: 0 -14px; }
 .batscroll__fill { position: absolute; left: 0; right: 0; top: 0; height: 0; border-radius: 4px; background: linear-gradient(var(--yellow), #ff9d1c); box-shadow: 0 0 12px rgba(255,210,59,.6); }
 .batscroll__icon { position: absolute; left: 50%; top: 0; width: 46px; height: auto; transform: translate(-50%, -50%); filter: drop-shadow(0 0 10px rgba(255,210,59,.55)); cursor: grab; user-select: none; transition: transform .2s; }
 .batscroll.drag .batscroll__icon, .batscroll__icon:hover { transform: translate(-50%, -50%) scale(1.15); cursor: grabbing; }
-@media (max-width: 700px) { .batscroll { right: 8px; top: 90px; bottom: 96px; width: 3px; } .batscroll__icon { width: 34px; } }
+@media (max-width: 700px) { .batscroll { right: 19px; top: 90px; bottom: 96px; width: 3px; } .batscroll__icon { width: 34px; } }

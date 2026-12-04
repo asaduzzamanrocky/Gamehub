@@ -8,6 +8,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -20,9 +21,29 @@ const finish = () => {
   if (!J.started) { J.started = true; J.start && J.start(); }
 };
 
+/* ---------- device quality tier ----------
+   0 = low (2-4 GB phones, old iPhones, data saver), 1 = medium (most phones/tablets, 4-core laptops), 2 = high.
+   A live frame-rate check below lowers quality further if the device still struggles. ?quality=low|medium|high forces a tier. */
+const nav = navigator, mem = nav.deviceMemory || 8, cores = nav.hardwareConcurrency || 8;
+const coarse = matchMedia("(pointer: coarse)").matches;
+const conn = nav.connection || {};
+const slowNet = !!conn.saveData || /(^|-)2g$/.test(conn.effectiveType || "");
+const oldIOS = (() => { const m = nav.userAgent.match(/OS (\d+)_\d+(?:_\d+)? like Mac OS X/); return m && +m[1] < 16; })();
+let TIER = (mem <= 2 || cores <= 2 || slowNet || oldIOS) ? 0 : (mem <= 4 || cores <= 4 || coarse) ? 1 : 2;
+const forced = new URLSearchParams(location.search).get("quality");
+if (forced) TIER = { low: 0, medium: 1, high: 2 }[forced] ?? TIER;
+if (coarse && mem <= 4) TIER = Math.min(TIER, 0);
+J.tier = TIER;
+document.documentElement.dataset.tier = TIER;
+const Q = [
+  { pr: 1.0, stars: 450, dust: 220, oct: 2, seg: 2, bloom: 0, sky: [24, 14], physical: false },
+  { pr: 1.25, stars: 900, dust: 450, oct: 3, seg: 3, bloom: 4, sky: [36, 22], physical: false },
+  { pr: 1.6, stars: 1600, dust: 900, oct: 5, seg: 4, bloom: 2, sky: [48, 32], physical: true },
+][TIER];
+
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("world"), antialias: true, powerPreference: "high-performance" });
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("world"), antialias: false, powerPreference: TIER === 2 ? "high-performance" : "default", stencil: false });
 } catch (e) {
   document.body.classList.add("no-webgl");
   finish();
@@ -30,7 +51,9 @@ try {
 
 if (renderer) {
   const isMobile = () => innerWidth < 700;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile() ? 1.25 : 1.6));
+  let prScale = 1;
+  const pixelRatio = () => Math.min(devicePixelRatio, Q.pr) * prScale;
+  renderer.setPixelRatio(pixelRatio());
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -42,15 +65,16 @@ if (renderer) {
   scene.fog = new THREE.FogExp2(0x05040b, 0.028);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
   camera.position.set(0, 2, 9);
 
   /* ---------- material helpers ---------- */
   const neon = (c, k = 2.6) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), toneMapped: false });
-  const plastic = (c, r = 0.32, m = 0.05) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, metalness: m, clearcoat: 0.8, clearcoatRoughness: 0.25 });
+  const plastic = (c, r = 0.32, m = 0.05) => Q.physical ? new THREE.MeshPhysicalMaterial({ color: c, roughness: r, metalness: m, clearcoat: 0.8, clearcoatRoughness: 0.25 }) : new THREE.MeshStandardMaterial({ color: c, roughness: r * 0.85, metalness: m });
   const metal = (c, r = 0.25) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 1 });
-  const RB = (w, h, d, r = 0.06) => new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
+  const RB = (w, h, d, r = 0.06) => new RoundedBoxGeometry(w, h, d, Q.seg, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
   const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
   const C = { pink: 0xff2e88, cyan: 0x22e6ff, lime: 0xb6ff3b, yellow: 0xffd23b, blue: 0x3d8bff, orange: 0xff6a3d };
 
@@ -104,7 +128,7 @@ if (renderer) {
   });
 
   // stars
-  const starN = 1600, sp = new Float32Array(starN * 3);
+  const starN = Q.stars, sp = new Float32Array(starN * 3);
   for (let i = 0; i < starN; i++) { sp[i * 3] = (Math.random() - 0.5) * 180; sp[i * 3 + 1] = 3 + Math.random() * 70; sp[i * 3 + 2] = 30 - Math.random() * 300; }
   const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(sp, 3));
   const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0x9fdcff, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false }));
@@ -115,7 +139,7 @@ if (renderer) {
   /* ---------- 4D sky: drifting nebula, aurora curtains, depth dust ---------- */
   scene.background = null;
   const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, fog: false, defines: { OCT: Q.oct },
     uniforms: { uT: { value: 0 } },
     vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `varying vec3 vD; uniform float uT;
@@ -123,7 +147,7 @@ if (renderer) {
       float n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x), mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x), f.y),
                    mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x), mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x), f.y), f.z); }
-      float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int k = 0; k < 5; k++){ v += a * n(p); p *= 2.03; a *= 0.5; } return v; }
+      float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int k = 0; k < OCT; k++){ v += a * n(p); p *= 2.03; a *= 0.5; } return v; }
       void main(){
         vec3 d = normalize(vD);
         float up = clamp(d.y, -0.2, 1.0);
@@ -142,7 +166,7 @@ if (renderer) {
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(320, 48, 32), skyMat);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(320, Q.sky[0], Q.sky[1]), skyMat);
   scene.add(sky);
   scene.fog.color.set(0x07051a);
 
@@ -150,7 +174,7 @@ if (renderer) {
   const dustTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
     const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(255,255,255,0)");
     x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const dN = 900, dP = new Float32Array(dN * 3), dC = new Float32Array(dN * 3);
+  const dN = Q.dust, dP = new Float32Array(dN * 3), dC = new Float32Array(dN * 3);
   const dCols = [new THREE.Color(C.pink), new THREE.Color(C.cyan), new THREE.Color(C.yellow), new THREE.Color(0xffffff)];
   for (let i = 0; i < dN; i++) {
     dP[i * 3] = (Math.random() - 0.5) * 34; dP[i * 3 + 1] = Math.random() * 14; dP[i * 3 + 2] = 14 - Math.random() * 230;
@@ -481,13 +505,13 @@ if (renderer) {
   rimP.position.set(-2.5, 3.2, -2.5); rimC.position.set(2.5, 3.2, -2.5); front.position.set(0, 2.5, 4);
   squad.add(rimP, rimC, front);
   // rigged, animated characters (three.js example models: Soldier and Xbot from Adobe Mixamo, RobotExpressive CC0 by Quaternius)
-  const MODEL_URLS = window.JOYPIT_MODELS || { soldier: "assets/models/Soldier.glb", robot: "assets/models/RobotExpressive.glb" };
+  const MODEL_URLS = window.JOYPIT_MODELS || { soldier: "assets/models/soldier-v2.glb", robot: "assets/models/robot-v2.glb" };
   const squadDefs = [
     { key: "soldier", clip: "Idle",  x: -1.1,  z: 0.2,  h: 3.0,  ry: 0.3, flip: true },
     { key: "robot",   clip: "Dance", x: 1.1,   z: 0.0,  h: 2.7,  ry: -0.2 },
   ];
   const mixers = [];
-  const gltf = new GLTFLoader();
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   let modelsLoaded = 0;
   const heroes = squadDefs.map((d, i) => {
     const holder = new THREE.Group(); holder.position.set(d.x, 0.24, d.z); holder.rotation.y = d.ry;
@@ -739,8 +763,11 @@ if (renderer) {
   /* ---------- post-processing ---------- */
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.75, 0.5, 0.92);
+  let useComposer = Q.bloom > 0;
+  const bloomDiv = Q.bloom || 4;
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / bloomDiv, innerHeight / bloomDiv), 0.75, 0.5, 0.92);
   composer.addPass(bloom);
+  const draw = () => { if (useComposer) composer.render(); else renderer.render(scene, camera); };
   const fx = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uAb: { value: 0.0016 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
@@ -760,9 +787,9 @@ if (renderer) {
   composer.addPass(new OutputPass());
 
   addEventListener("resize", () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile() ? 1.25 : 1.6));
-    renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-    bloom.resolution.set(innerWidth / 2, innerHeight / 2);
+    renderer.setPixelRatio(pixelRatio());
+    renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(pixelRatio()); composer.setSize(innerWidth, innerHeight);
+    bloom.resolution.set(innerWidth / bloomDiv, innerHeight / bloomDiv);
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     layout(); measure();
   });
@@ -777,9 +804,28 @@ if (renderer) {
   let visible = true;
   document.addEventListener("visibilitychange", () => { visible = !document.hidden; });
 
-  function frame() {
+  // adaptive quality: watch real frame times and step down (sharpness, then bloom, then a 30 fps cap) if the device struggles
+  const gov = { n: 0, sum: 0, last: performance.now(), cap30: TIER === 0, acc: 0, settled: false };
+  function govern(now) {
+    const ft = now - gov.last; gov.last = now;
+    if (gov.settled || ft > 250) return;              // ignore tab switches / long stalls
+    gov.n++; gov.sum += ft;
+    if (gov.n < 60) return;
+    const avg = gov.sum / gov.n; gov.n = 0; gov.sum = 0;
+    const target = gov.cap30 ? 40 : 24;                // ms per frame we accept
+    if (avg <= target) { gov.good = (gov.good || 0) + 1; if (gov.good >= 4) gov.settled = true; return; }
+    gov.good = 0;
+    if (prScale > 0.7) { prScale = Math.max(0.7, prScale - 0.15); renderer.setPixelRatio(pixelRatio()); composer.setPixelRatio(pixelRatio()); composer.setSize(innerWidth, innerHeight); }
+    else if (useComposer) { useComposer = false; }
+    else if (!gov.cap30) { gov.cap30 = true; }
+    else gov.settled = true;
+  }
+
+  function frame(now) {
     requestAnimationFrame(frame);
-    if (!visible) return;
+    if (!visible) { gov.last = now; return; }
+    if (gov.cap30) { gov.acc += now - (gov.prev || now); gov.prev = now; if (gov.acc < 30) return; gov.acc = gov.acc % 33; }
+    govern(now);
     const dt = Math.min(clock.getDelta(), 0.05), t = reduce ? 0 : clock.elapsedTime;
     const mx = J.mouse.x, my = J.mouse.y;
 
@@ -884,19 +930,20 @@ if (renderer) {
     arches.forEach((a, i) => { a.rotation.z = Math.sin(t * 0.3 + i) * 0.05; });
     stars.rotation.y = t * 0.004;
 
-    composer.render();
+    draw();
   }
 
   // compile, then reveal
   (async () => {
     try { await Promise.all([document.fonts.load("900 54px Orbitron"), document.fonts.load("800 30px Inter")]); await document.fonts.ready; } catch (e) {}
     buildShelf();
-    renderer.compile(scene, camera);
-    const t0 = performance.now();
-    while (modelsLoaded < squadDefs.length && performance.now() - t0 < 9000) { setPct(88 + (modelsLoaded / squadDefs.length) * 12); await new Promise((r) => setTimeout(r, 120)); }
-    renderer.compile(scene, camera);
+    if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera);
+    // don't hold the page for the characters: they rise in on their own when they arrive
+    const t0 = performance.now(), wait = TIER === 2 ? 1500 : 600;
+    while (modelsLoaded < squadDefs.length && performance.now() - t0 < wait) { setPct(88 + (modelsLoaded / squadDefs.length) * 12); await new Promise((r) => setTimeout(r, 100)); }
     setPct(100);
-    composer.render();
+    draw();
+    document.body.classList.add("world-ready");
     requestAnimationFrame(frame);
     setTimeout(finish, 250);
   })();

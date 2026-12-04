@@ -12,3 +12,12 @@ Static website for Batcave Gaming Lounge, a gaming lounge in Barishal. Plain HTM
 
 ## Credits
 three.js (MIT), GSAP, Orbitron and Inter fonts (OFL), Soldier character from Adobe Mixamo, Robot Expressive by Quaternius (CC0). Everything else is original.
+
+## Speed build (after editing assets/world.js)
+The page loads one minified file, `assets/world.<hash>.js`, built from `assets/world.js` + three.js.
+After changing `world.js` (or `style.css` / `ui.js`, to refresh their cache versions) run:
+
+    npm i -g esbuild && NODE_PATH=$(npm root -g) node tools/build.mjs
+
+The 3D scene picks a quality level for each device (low for 2–4 GB phones and old iPhones) and lowers
+it further if the frame rate drops. Add `?quality=low|medium|high` to the URL to test a level.

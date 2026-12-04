@@ -167,6 +167,10 @@
     gsap.to("#mq1", { xPercent: -50, duration: 40, ease: "none", repeat: -1 });
   }
   window.JOYPIT.start = start;
-  // world.js calls start() when the scene is ready; fallback if WebGL fails
-  setTimeout(function () { if (!window.JOYPIT.started) { window.JOYPIT.started = true; start(); var l = $("loader"); if (l) l.classList.add("done"); } }, 12000);
+  // Show the page as soon as the text and fonts are ready; the 3D scene fades in behind it when it has drawn.
+  // (On fast connections world.js is usually ready first and opens the page itself.)
+  function open() { if (window.JOYPIT.started) return; window.JOYPIT.started = true; start(); var l = $("loader"); if (l) l.classList.add("done"); }
+  var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+  Promise.race([fontsReady, new Promise(function (r) { setTimeout(r, 1500); })]).then(function () { setTimeout(open, 400); });
+  setTimeout(open, 4000);
 })();
