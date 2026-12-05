@@ -160,6 +160,66 @@ if (renderer) {
       void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA; gl_FragColor = vec4(vC * 2.2 * a, a); }`,
   });
   const embers = new THREE.Points(eGeo, emberMat); embers.frustumCulled = false; scene.add(embers);
+
+  /* ---------- Batcave atmosphere: bat swarm, hanging rock over the stage, drifting mist ---------- */
+  // one bat = body + ears + two scalloped wings; wings flap in the vertex shader (no per-frame geometry work)
+  const batGeo = (() => {
+    const v = [], wing = [], flap = [];
+    const tri = (a, b, c, w) => { [a, b, c].forEach((p) => { v.push(...p); wing.push(w ? Math.abs(p[0]) : 0); }); };
+    const outline = [[0.06, 0.13], [0.3, 0.2], [0.56, 0.17], [0.8, 0.04], [0.66, -0.1], [0.5, -0.04], [0.38, -0.17], [0.24, -0.07], [0.12, -0.15], [0.05, -0.12]];
+    [1, -1].forEach((s) => { for (let i = 0; i < outline.length - 1; i++) { const a = outline[i], b = outline[i + 1]; tri([0.04 * s, 0, 0], [a[0] * s, 0, a[1]], [b[0] * s, 0, b[1]], true); } });
+    // body (a thin diamond in two planes) and ears
+    tri([0, 0.05, 0.16], [-0.06, 0, 0], [0.06, 0, 0], false); tri([-0.06, 0, 0], [0, -0.04, -0.2], [0.06, 0, 0], false);
+    tri([0, 0.05, 0.16], [0, -0.04, -0.2], [0, 0.07, -0.02], false);
+    tri([-0.04, 0.04, 0.12], [-0.02, 0.12, 0.16], [0, 0.05, 0.14], false); tri([0.04, 0.04, 0.12], [0.02, 0.12, 0.16], [0, 0.05, 0.14], false);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    g.setAttribute("aWing", new THREE.Float32BufferAttribute(wing, 1));
+    return g;
+  })();
+  const BATS = [40, 80, 140][TIER];
+  const batMat = new THREE.MeshBasicMaterial({ color: 0x1c140f, side: THREE.DoubleSide, fog: true });
+  const batUniforms = { uT: { value: 0 } };
+  batMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = batUniforms.uT;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aWing; uniform float uT;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        float ph = float(gl_InstanceID) * 1.37;
+        float a = sin(uT * (14.0 + mod(ph, 5.0)) + ph) * 0.9;
+        float sx = sign(transformed.x);
+        if (aWing > 0.0) { transformed.y += aWing * sin(a) ; transformed.x = sx * aWing * cos(a); }`);
+  };
+  const bats = new THREE.InstancedMesh(batGeo, batMat, BATS); bats.frustumCulled = false; scene.add(bats);
+  for (let i = 0; i < BATS; i++) { dummy.scale.setScalar(0); dummy.updateMatrix(); bats.setMatrixAt(i, dummy.matrix); }
+  const batData = [];
+  for (let i = 0; i < BATS; i++) batData.push({ ph: Math.random() * 6.28, sp: 0.35 + Math.random() * 0.5, rx: 3 + Math.random() * 9, ry: 0.6 + Math.random() * 2.2, rz: 2 + Math.random() * 7, y: 3 + Math.random() * 6, z: -6 - Math.random() * 22, s: 0.55 + Math.random() * 0.7, delay: Math.random() * 1.4 });
+  const batPrev = new THREE.Vector3(), batPos = new THREE.Vector3();
+  let batBurst = -1;                                  // set when the page is revealed: the swarm flies out of the dark
+
+  // hanging rock over the fight stage and the first stretch of the cave
+  const HANG = TIER === 0 ? 26 : 48;
+  const hang = new THREE.InstancedMesh(rockGeo, rockMat, HANG);
+  for (let i = 0; i < HANG; i++) {
+    dummy.position.set((Math.random() - 0.5) * 34, 13 + Math.random() * 4, 6 - Math.random() * 60);
+    dummy.rotation.set(Math.PI, Math.random() * 6, (Math.random() - 0.5) * 0.2);
+    dummy.scale.set(0.5 + Math.random() * 1.1, 3 + Math.random() * 7, 0.5 + Math.random() * 1.1);
+    dummy.updateMatrix(); hang.setMatrixAt(i, dummy.matrix);
+  }
+  scene.add(hang);
+
+  // drifting mist: soft noise sheets at different depths that slide past each other (parallax)
+  const mistTex = (() => {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 128; const g = c.getContext("2d");
+    for (let i = 0; i < 70; i++) { const x = Math.random() * 256, y = 40 + Math.random() * 60, r = 18 + Math.random() * 40; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(255,220,180,.10)"); gr.addColorStop(1, "rgba(255,220,180,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 128); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
+  })();
+  const mists = [];
+  for (let i = 0; i < (TIER === 0 ? 3 : 6); i++) {
+    const tex = mistTex.clone(); tex.needsUpdate = true; tex.repeat.set(2, 1);
+    const mm = mesh(new THREE.PlaneGeometry(60, 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, color: i % 2 ? 0xffb36b : 0xffe2b5 }), 0, 0.7 + (i % 3) * 0.35, -9 - i * 11);
+    scene.add(mm); mists.push(mm);
+  }
   setPct(35);
 
   /* ---------- 1. hero: an octagon fight stage with two sparring fighters ---------- */
@@ -186,6 +246,24 @@ if (renderer) {
   const flashTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,240,200,1)"); r.addColorStop(0.3, "rgba(255,170,40,.7)"); r.addColorStop(1, "rgba(255,74,23,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
   flash.position.set(0, 2.5, 0.2); arena.add(flash);
+
+  // the Batcave signal: the lounge's own logo lit up on the cave wall behind the stage, with a beam from below
+  const signal = new THREE.Group(); arena.add(signal);
+  const sigMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, toneMapped: false, color: new THREE.Color(1.5, 1.35, 1.0) });
+  const sigLogo = mesh(new THREE.PlaneGeometry(8, 5), sigMat, 0, 7.6, -26); signal.add(sigLogo);
+  new THREE.TextureLoader().load("assets/logo-batcave-lg.webp", (tx) => { tx.colorSpace = THREE.SRGBColorSpace; sigMat.map = tx; sigMat.opacity = 0.55; sigMat.needsUpdate = true; });
+  const sigHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xf6c514 }));
+  sigHalo.position.set(0, 7.6, -26.5); sigHalo.scale.set(15, 10, 1); signal.add(sigHalo);
+  const sigBeam = mesh(new THREE.CylinderGeometry(3.4, 0.35, 15, 32, 1, true), new THREE.MeshBasicMaterial({ color: C.gold, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 4, -21);
+  sigBeam.rotation.x = -0.35; signal.add(sigBeam);
+
+  // the guardian: a hooded figure in black with a cape, watching the fight from a rock ledge
+  const ledge = new THREE.Group(); arena.add(ledge);
+  const ledgeRock = mesh(new THREE.CylinderGeometry(0.9, 1.6, 3.0, 7), rockMat, 0, 1.5, 0); ledge.add(ledgeRock);
+  ledge.add(mesh(new THREE.CylinderGeometry(1.05, 0.95, 0.25, 7), metal(0x17120d, 0.5), 0, 3.1, 0));
+  const ledgeRim = mesh(new THREE.TorusGeometry(1.0, 0.025, 6, 48), neon(C.gold, 2.2), 0, 3.23, 0); ledgeRim.rotation.x = Math.PI / 2; ledge.add(ledgeRim);
+  ledge.position.set(5.8, 0, -6.5);
+  let guardian = null;
 
   // fighters: KayKit Knight vs Barbarian (CC0, Kay Lousberg) with their own animator-made attack, block and hit moves
   const MODEL_URLS = window.JOYPIT_MODELS || { knight: "assets/models/knight.glb", barbarian: "assets/models/barbarian.glb", rogue: "assets/models/rogue.glb" };
@@ -375,6 +453,22 @@ if (renderer) {
   // loaded after the fighters, so the hero comes first; the knight and barbarian files are already cached
   async function buildWarriors() {
     glbs.rogue = await loadGLB(MODEL_URLS.rogue);
+    if (glbs.rogue) {
+      // recolour a copy of the rogue: matte black cloth and hood, gold blades
+      const r = rigUp(glbs.rogue, ["Idle"], 2.2, ["Knife", "Knife_Offhand"]);
+      r.m.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = o.material.clone();
+        if (/Knife/.test(o.name)) { o.material.color.set(0xf6c514); o.material.metalness = 1; o.material.roughness = 0.3; o.material.map = null; }
+        else { o.material.map = null; o.material.color.set(o.name === "Rogue_Cape" ? 0x0c0a0b : 0x151215); o.material.roughness = 0.75; o.material.metalness = 0.1; }
+        if (o.material.emissive) { o.material.emissive.setRGB(0, 0, 0); o.material.emissiveMap = null; }
+        o.material.needsUpdate = true;
+      });
+      r.m.position.y += 3.22; r.m.rotation.y = -0.9;
+      r.act.Idle.time = 1.3; r.act.Idle.timeScale = 0.6; r.act.Idle.play();
+      ledge.add(r.m); guardian = r.m;
+      const rim = new THREE.PointLight(C.gold, 14, 6, 2); rim.position.set(-0.6, 5.4, -1.2); ledge.add(rim);
+    }
     avatars.forEach((o, i) => {
       const src = glbs[o.d.key]; if (!src) return;
       const r = rigUp(src, [o.d.idle, o.d.strike].filter(Boolean), 2.3, o.d.show);
@@ -632,6 +726,26 @@ if (renderer) {
     coins.instanceMatrix.needsUpdate = true;
 
     exitLight.intensity = 34 + Math.sin(t * 3) * 6;
+
+    // bats: the swarm bursts out of the dark toward the viewer, then circles the cave around the camera
+    batUniforms.uT.value = t;
+    const bk = batBurst < 0 ? 0 : reduce ? 1 : Math.min(1, (clock.elapsedTime - batBurst) / 3.2);
+    if (bk > 0) {
+      batData.forEach((d, i) => {
+        const k = THREE.MathUtils.clamp((bk * 3.2 - d.delay) / 1.8, 0, 1), e = 1 - Math.pow(1 - k, 3);
+        const a = t * d.sp + d.ph;
+        batPos.set(camera.position.x + Math.sin(a) * d.rx, d.y + Math.sin(a * 1.7) * d.ry, camera.position.z + d.z + Math.cos(a) * d.rz);
+        batPos.z -= (1 - e) * 45; batPos.y += (1 - e) * 4;
+        batPrev.set(camera.position.x + Math.sin(a + 0.05) * d.rx, d.y + Math.sin((a + 0.05) * 1.7) * d.ry, camera.position.z + d.z + Math.cos(a + 0.05) * d.rz);
+        batPrev.z -= (1 - e) * 45 - 0.6 * (1 - e); batPrev.y += (1 - e) * 4;
+        dummy.position.copy(batPos); dummy.lookAt(batPrev);
+        dummy.scale.setScalar(d.s * (k > 0 ? 1 : 0)); dummy.updateMatrix(); bats.setMatrixAt(i, dummy.matrix);
+      });
+      bats.instanceMatrix.needsUpdate = true;
+    }
+    mists.forEach((m3, i) => { m3.material.map.offset.x = t * (0.006 + i * 0.003) * (i % 2 ? 1 : -1); m3.position.x = camera.position.x * 0.3; });
+    sigHalo.material.opacity = 0.2 + Math.sin(t * 1.3) * 0.05;
+    if (guardian) guardian.rotation.y = -0.9 + Math.sin(t * 0.3) * 0.15;
     draw();
   }
 
@@ -644,6 +758,7 @@ if (renderer) {
     setPct(100);
     draw();
     document.body.classList.add("world-ready");
+    batBurst = clock.elapsedTime + 0.4;
     requestAnimationFrame(frame);
     setTimeout(finish, 250);
   })();
