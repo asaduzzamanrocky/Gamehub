@@ -94,7 +94,7 @@ h3 { font: 800 clamp(26px, 2.6vw, 34px)/1 var(--display); margin: 0; transform: 
 .hud__side i span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--ember), var(--gold)); transform-origin: left; }
 .hud__side--p2 i span { background: linear-gradient(270deg, var(--ember), var(--gold)); transform-origin: right; }
 .hud__clock { font: 900 44px/1 var(--display); color: #fff; padding: 4px 14px; border: 1.5px solid rgba(246,197,20,.6); transform: skewX(var(--slant)); }
-.vs { position: absolute; top: 36%; left: 66%; margin: 0; transform: translate(-50%, -50%) skewX(var(--slant)); font: 900 clamp(120px, 20vw, 300px)/0.8 var(--display); color: transparent; -webkit-text-stroke: 3px rgba(246,197,20,.85); pointer-events: none; text-shadow: 0 0 60px rgba(255,74,23,.25); }
+.vs { position: absolute; top: 36%; left: 66%; margin: 0; transform: translate(-50%, -50%) skewX(var(--slant)); font: 900 clamp(96px, 13vw, 200px)/0.8 var(--display); color: transparent; -webkit-text-stroke: 3px rgba(246,197,20,.85); pointer-events: none; text-shadow: 0 0 60px rgba(255,74,23,.25); }
 .hero__copy { position: relative; width: var(--col); margin-inline: auto; }
 .hero__title { margin: 0 0 20px; font: 900 clamp(64px, 10vw, 156px)/0.84 var(--display); color: #fff; transform: skewX(var(--slant)); transform-origin: left bottom; }
 .hero__title .line { display: block; overflow: hidden; padding-right: .1em; }

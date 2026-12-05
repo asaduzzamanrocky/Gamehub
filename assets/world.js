@@ -185,7 +185,7 @@ if (renderer) {
   // impact flash where the fighters meet
   const flashTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,240,200,1)"); r.addColorStop(0.3, "rgba(255,170,40,.7)"); r.addColorStop(1, "rgba(255,74,23,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-  flash.position.set(0, 1.9, 0.2); arena.add(flash);
+  flash.position.set(0, 2.5, 0.2); arena.add(flash);
 
   // fighters: rigged, animated models (swap in the files listed here; they are loaded once and cloned)
   const MODEL_URLS = window.JOYPIT_MODELS || { fighter: "assets/models/soldier-v2.glb" };
@@ -201,8 +201,9 @@ if (renderer) {
     arena.add(holder); return holder;
   });
   gltf.load(MODEL_URLS.fighter, (g) => {
+    const copies = fighterDefs.map((_, i) => (i === 0 ? null : cloneSkinned(g.scene)));   // copy before any scaling
     fighterDefs.forEach((d, i) => {
-      const m = i === 0 ? g.scene : cloneSkinned(g.scene);
+      const m = i === 0 ? g.scene : copies[i];
       m.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(m, true), size = box.getSize(new THREE.Vector3());
       const k = 3.4 / size.y; m.scale.setScalar(k); m.position.y = -box.min.y * k;
@@ -218,11 +219,88 @@ if (renderer) {
       const clip = g.animations.find((c) => c.name === d.clip) || g.animations[0];
       if (clip) { const a = mixer.clipAction(clip); a.time = i * 0.7; a.play(); }
       mixers.push(mixer);
+      const bone = (n) => m.getObjectByName("mixamorig" + n);
+      fighters[i].userData.rig = {
+        hips: bone("Hips"), spine: bone("Spine1"), chest: bone("Spine2"), head: bone("Head"),
+        lArm: bone("LeftArm"), lFore: bone("LeftForeArm"), lHand: bone("LeftHand"),
+        rArm: bone("RightArm"), rFore: bone("RightForeArm"), rHand: bone("RightHand"),
+        lUp: bone("LeftUpLeg"), lLeg: bone("LeftLeg"), lFoot: bone("LeftFoot"),
+        rUp: bone("RightUpLeg"), rLeg: bone("RightLeg"), rFoot: bone("RightFoot"),
+      };
       fighters[i].userData.ready = true;
     });
     modelsLoaded = 1;
   }, undefined, () => { modelsLoaded = 1; });
   setPct(50);
+
+  /* ---------- fight choreography: bones are aimed by direction in each fighter's own frame ---------- */
+  // F = toward the opponent, U = up, Rt = the fighter's right. Directions are mixed from these, so a jab
+  // really points at the other fighter's head whatever way the model's bones are oriented internally.
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _pq = new THREE.Quaternion();
+  function aim(bone, child, dir, w) {
+    if (!bone || !child || w <= 0) return;
+    bone.getWorldPosition(_a); child.getWorldPosition(_b);
+    _b.sub(_a).normalize();
+    _q.setFromUnitVectors(_b, _d.copy(dir).normalize());
+    bone.getWorldQuaternion(_q2); _q2.premultiply(_q);                    // wanted world rotation
+    bone.parent.getWorldQuaternion(_pq).invert(); _q2.premultiply(_pq);   // back to local
+    bone.quaternion.slerp(_q2, Math.min(1, w));
+    bone.updateMatrixWorld(true);
+  }
+  function turnWorld(bone, axis, ang) {
+    if (!bone || !ang) return;
+    _q.setFromAxisAngle(axis, ang);
+    bone.getWorldQuaternion(_q2); _q2.premultiply(_q);
+    bone.parent.getWorldQuaternion(_pq).invert(); _q2.premultiply(_pq);
+    bone.quaternion.copy(_q2); bone.updateMatrixWorld(true);
+  }
+  const pulse = (p, a, b) => { const x = (p - a) / (b - a); return x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI); };
+  const mix3 = (out, F, U, Rt, f, u, r) => out.set(0, 0, 0).addScaledVector(F, f).addScaledVector(U, u).addScaledVector(Rt, r);
+  const vF = new THREE.Vector3(), vU = new THREE.Vector3(0, 1, 0), vR = new THREE.Vector3(), vT = new THREE.Vector3();
+  // one exchange lasts ROUND seconds; fighters take turns attacking. Moves: jab-cross combo, or a high kick.
+  const ROUND = 2.6;
+  function fightPose(h, t, attacker, move, p) {
+    const r = h.userData.rig; if (!r) return { lunge: 0, hit: 0 };
+    h.updateMatrixWorld(true);
+    vF.set(0, 0, 1).applyQuaternion(h.getWorldQuaternion(_pq)).setY(0).normalize();
+    vR.crossVectors(vF, vU).normalize();
+    const breathe = Math.sin(t * 5) * 0.04;
+    // bladed fighting stance: chest turned a little, chin down
+    turnWorld(r.hips, vU, -0.35);
+    turnWorld(r.chest, vU, 0.15);
+    let jab = 0, cross = 0, kick = 0, block = 0, hit = 0, lunge = 0;
+    if (attacker) {
+      if (move === 0) { jab = pulse(p, 0.12, 0.34); cross = pulse(p, 0.36, 0.6); lunge = Math.max(jab * 0.6, cross); }
+      else { kick = pulse(p, 0.15, 0.62); lunge = kick * 0.7; }
+    } else {
+      block = Math.min(1, pulse(p, 0.05, 0.7) * 1.6);
+      hit = move === 0 ? pulse(p, 0.44, 0.66) : pulse(p, 0.32, 0.56);
+    }
+    // torso: rotate into punches, rock back when hit
+    turnWorld(r.chest, vU, cross * 0.55 - jab * 0.2);
+    turnWorld(r.spine, vR, -hit * 0.35 + kick * 0.25);
+    // arms: guard by default (fists up by the chin), straight out for punches
+    const guardUp = 0.55 + block * 0.25;
+    [["l", -1, jab], ["r", 1, cross]].forEach(([k, side, strike]) => {
+      const arm = r[k + "Arm"], fore = r[k + "Fore"], hand = r[k + "Hand"];
+      aim(arm, fore, mix3(vT, vF, vU, vR, 0.55, -0.55 + breathe, side * 0.42), 1);
+      aim(fore, hand, mix3(vT, vF, vU, vR, 0.5, guardUp, -side * 0.38), 1);
+      if (strike > 0) {
+        aim(arm, fore, mix3(vT, vF, vU, vR, 1, 0.08, -side * 0.06), strike);
+        aim(fore, hand, mix3(vT, vF, vU, vR, 1, 0.1, -side * 0.08), strike);
+      }
+    });
+    // legs: a wide stance; the right leg snaps up and out for a kick
+    aim(r.lUp, r.lLeg, mix3(vT, vF, vU, vR, 0.32, -1, -0.12), 0.9);
+    aim(r.lLeg, r.lFoot, mix3(vT, vF, vU, vR, 0.05, -1, -0.05), 0.9);
+    aim(r.rUp, r.rLeg, mix3(vT, vF, vU, vR, -0.3, -1, 0.14), 0.9);
+    aim(r.rLeg, r.rFoot, mix3(vT, vF, vU, vR, -0.25, -1, 0.05), 0.9);
+    if (kick > 0) {
+      aim(r.rUp, r.rLeg, mix3(vT, vF, vU, vR, 1, 0.35, 0.1), kick);
+      aim(r.rLeg, r.rFoot, mix3(vT, vF, vU, vR, 1, 0.45, 0.05), kick);
+    }
+    return { lunge, hit: Math.max(jab > 0.85 ? jab : 0, cross > 0.85 ? cross : 0, kick > 0.85 ? kick : 0) };
+  }
 
   /* ---------- 2. stations: six consoles on a turning ring ---------- */
   const ST_CENTER = new THREE.Vector3(0, 0, -40), ST_R = 5.4;
@@ -548,7 +626,7 @@ if (renderer) {
   /* ---------- camera path keyed to sections ---------- */
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const shots = {
-    hero:     (m) => m ? { p: V(0, 2.2, 11.5), t: V(0, -1.9, 0) } : { p: V(0.8, 1.9, 8.8), t: V(1.3, 0.6, 0) },
+    hero:     (m) => m ? { p: V(0, 2.6, 12.8), t: V(0, -1.2, 0) } : { p: V(0.8, 2.2, 10.2), t: V(1.4, 1.55, 0) },
     stations: (m) => m ? { p: V(0, 2.2, ST_CENTER.z + 15), t: V(0, -1.6, ST_CENTER.z + ST_R) } : { p: V(0, 2.0, ST_CENTER.z + 13.5), t: V(0, -0.6, ST_CENTER.z + ST_R) },
     games:    (m) => m ? { p: V(0, 2.4, GEN_Z + 9), t: V(0, -1.7, GEN_Z) } : { p: V(0, 2.4, GEN_Z + 10.5), t: V(0, 0.4, GEN_Z) },
     garage:   (m) => m ? { p: V(0, 3.4, GAR_Z + 9), t: V(0, -1.2, GAR_Z) } : { p: V(-1, 3.0, GAR_Z + 10), t: V(0.5, 0.6, GAR_Z) },
@@ -657,23 +735,27 @@ if (renderer) {
     floorMat.uniforms.uT.value = t; floorMat.uniforms.uCam.value.copy(camera.position);
     skyMat.uniforms.uT.value = t; emberMat.uniforms.uT.value = t; fx.uniforms.uT.value = t;
 
-    // fighters: rise in when loaded, then circle and trade lunges; a flash when they meet
+    // fighters: rise in when loaded, face each other square-on and trade blows
     mixers.forEach((m2) => m2.update(dt));
-    const beat = (t % 3.2) / 3.2, lunge = Math.max(0, Math.sin(beat * Math.PI * 2)) ** 3;
+    const ft = J.fightT !== undefined ? J.fightT : t;          // J.fightT freezes the fight for testing
+    const round = Math.floor(ft / ROUND), p = (ft % ROUND) / ROUND, move = Math.floor(round / 2) % 2;
+    let impact = 0;
     fighters.forEach((h, i) => {
       const u = h.userData; if (!u.ready) return;
       if (u.start < 0) u.start = clock.elapsedTime + i * 0.2;
       const k = reduce ? 1 : THREE.MathUtils.clamp((clock.elapsedTime - u.start) / 1.0, 0, 1), e = 1 - Math.pow(1 - k, 3);
-      const attacker = Math.floor(t / 3.2) % 2 === i;
-      const dx = (attacker ? lunge * 0.9 : -lunge * 0.25);
-      h.position.set(u.side * (1.75 - dx), 0.5 - (1 - e) * 1.5 + (attacker ? Math.sin(beat * Math.PI) * 0.12 : 0), Math.sin(t * 0.6 + i * 3) * 0.25);
-      h.rotation.y = -u.side * (Math.PI / 2 - 0.45) + mx * 0.3;
-      h.rotation.z = attacker ? -u.side * lunge * 0.12 : u.side * lunge * 0.06;
+      const attacker = round % 2 === i;
+      h.rotation.set(0, -u.side * Math.PI / 2, 0);              // square on to the opponent
       h.scale.setScalar(0.6 + 0.4 * e);
+      const res = fightPose(h, ft, attacker, move, p);
+      const bounce = Math.abs(Math.sin(ft * 5 + i)) * 0.06;
+      const push = attacker ? res.lunge * 0.55 : -(move === 0 ? pulse(p, 0.44, 0.75) : pulse(p, 0.32, 0.65)) * 0.35;
+      h.position.set(u.side * (1.85 - push), 0.5 - (1 - e) * 1.5 + bounce, 0);
+      impact = Math.max(impact, attacker ? res.hit : 0);
     });
-    flash.material.opacity = lunge > 0.6 ? (lunge - 0.6) * 2.2 : 0;
-    flash.scale.setScalar(1.2 + lunge * 2.4);
-    stageGlow.material.opacity = 0.12 + lunge * 0.12;
+    flash.material.opacity = impact > 0 ? (impact - 0.85) * 4 : 0;
+    flash.scale.setScalar(0.5 + impact * 1.1);
+    stageGlow.material.opacity = 0.12 + impact * 0.15;
 
     // stations: turn the ring so the chosen console faces the camera
     let target = -(J.station || 0) * (Math.PI * 2 / 6);

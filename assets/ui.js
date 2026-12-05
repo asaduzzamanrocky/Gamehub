@@ -155,6 +155,7 @@
     // the one orchestrated moment: health bars fill, VS slams in, then the headline
     tl.from(".hud__side i span", { scaleX: 0, duration: 1.1, ease: "power3.out" })
       .from(".vs", { scale: 1.6, opacity: 0, duration: .6, ease: "back.out(2)" }, "-=.6")
+      .to(".vs", { opacity: .35, duration: 1.2, delay: 1.4 }, ">")
       .from(".hero__title .line > span", { yPercent: 115, duration: 1.1, stagger: .1 }, "-=.3")
       .to(".hero .reveal", { opacity: 1, y: 0, duration: .9, stagger: .08 }, "-=.8");
     // round clock counts down from 99 while the page is open, like a fight timer
