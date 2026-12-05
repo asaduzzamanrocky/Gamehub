@@ -84,8 +84,8 @@ if (renderer) {
   /* ---------- lights ---------- */
   scene.add(new THREE.AmbientLight(0xffe2c0, 0.16));
   scene.add(new THREE.HemisphereLight(0xffc68a, 0x0a0503, 0.3));
-  const key = new THREE.DirectionalLight(0xfff1dc, 1.4); scene.add(key, key.target);
-  const lp = new THREE.PointLight(C.ember, 38, 24, 2), lc = new THREE.PointLight(C.gold, 28, 24, 2);
+  const key = new THREE.DirectionalLight(0xfff1dc, 1.1); scene.add(key, key.target);
+  const lp = new THREE.PointLight(C.ember, 26, 24, 2), lc = new THREE.PointLight(C.gold, 18, 24, 2);
   scene.add(lp, lc);
 
   /* ---------- the cave: stone floor with gold seams, rock columns, smoke sky, rising embers ---------- */
@@ -178,8 +178,8 @@ if (renderer) {
     arena.add(mesh(new THREE.SphereGeometry(0.14, 16, 12), neon(k % 2 ? C.gold : C.ember, 2.6), x, 2.05, z));
   }
   // light shafts from the cave roof
-  [[-2.2, C.ember], [2.2, C.gold]].forEach(([x, c]) => arena.add(mesh(new THREE.CylinderGeometry(0.2, 2.2, 16, 24, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), x, 8.3, -1.5)));
-  const rimE = new THREE.PointLight(C.ember, 26, 12, 2), rimG = new THREE.PointLight(C.gold, 22, 12, 2), front = new THREE.PointLight(0xffe7c4, 7, 14, 2);
+  [[-3.2, C.ember], [3.2, C.gold]].forEach(([x, c]) => arena.add(mesh(new THREE.CylinderGeometry(0.15, 1.3, 16, 24, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), x, 8.3, -5)));
+  const rimE = new THREE.PointLight(C.ember, 12, 12, 2), rimG = new THREE.PointLight(C.gold, 10, 12, 2), front = new THREE.PointLight(0xffe7c4, 2.5, 14, 2);
   rimE.position.set(-3, 3.5, -2.5); rimG.position.set(3, 3.5, -2.5); front.position.set(0, 3, 5);
   arena.add(rimE, rimG, front);
   // impact flash where the fighters meet
@@ -187,120 +187,66 @@ if (renderer) {
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
   flash.position.set(0, 2.5, 0.2); arena.add(flash);
 
-  // fighters: rigged, animated models (swap in the files listed here; they are loaded once and cloned)
-  const MODEL_URLS = window.JOYPIT_MODELS || { fighter: "assets/models/soldier-v2.glb" };
-  const fighterDefs = [
-    { side: -1, tint: null, clip: "Idle" },
-    { side: 1, tint: new THREE.Color(1.0, 0.55, 0.38), clip: "Idle" },
-  ];
-  const mixers = [];
+  // fighters: KayKit Knight vs Barbarian (CC0, Kay Lousberg) with their own animator-made attack, block and hit moves
+  const MODEL_URLS = window.JOYPIT_MODELS || { knight: "assets/models/knight.glb", barbarian: "assets/models/barbarian.glb", rogue: "assets/models/rogue.glb" };
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loadGLB = (url) => new Promise((res) => gltf.load(url, res, undefined, () => res(null)));
+  const mixers = [];
   let modelsLoaded = 0;
+  // fit a character to a height, show only the listed weapons/props, and give it a mixer with named actions
+  function rigUp(src, clips, height, show) {
+    const m = cloneSkinned(src.scene);
+    m.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m, true), size = box.getSize(new THREE.Vector3());
+    const k = height / size.y; m.scale.setScalar(k); m.position.y = -box.min.y * k;
+    const props = /(Sword|Shield|Axe|Mug|Knife|Crossbow|Throwable|Staff|Wand|Spellbook)/;
+    m.traverse((o) => {
+      if (o.isMesh) { o.frustumCulled = false; if (o.material.envMapIntensity !== undefined) o.material.envMapIntensity = 0.35; }
+      if (props.test(o.name)) o.visible = show.includes(o.name);
+    });
+    const mixer = new THREE.AnimationMixer(m), act = {};
+    clips.forEach((n) => { const c = src.animations.find((a) => a.name === n); if (c) act[n] = mixer.clipAction(c); });
+    mixers.push(mixer);
+    return { m, mixer, act };
+  }
+  const FIGHT = {
+    knight:    { idle: "Idle",          attacks: ["1H_Melee_Attack_Slice_Diagonal", "1H_Melee_Attack_Chop", "Unarmed_Melee_Attack_Kick"], block: "Block_Hit", hit: "Hit_A" },
+    barbarian: { idle: "2H_Melee_Idle", attacks: ["2H_Melee_Attack_Chop", "Unarmed_Melee_Attack_Punch_A", "2H_Melee_Attack_Spin"], block: "Block_Hit", hit: "Hit_B" },
+  };
+  const fighterDefs = [
+    { key: "knight", side: -1, show: ["1H_Sword", "Round_Shield"] },
+    { key: "barbarian", side: 1, show: ["2H_Axe"] },
+  ];
   const fighters = fighterDefs.map((d) => {
-    const holder = new THREE.Group(); holder.userData = { side: d.side, start: -1, ready: false };
+    const holder = new THREE.Group(); holder.userData = { side: d.side, key: d.key, start: -1, ready: false };
     arena.add(holder); return holder;
   });
-  gltf.load(MODEL_URLS.fighter, (g) => {
-    const copies = fighterDefs.map((_, i) => (i === 0 ? null : cloneSkinned(g.scene)));   // copy before any scaling
+  const glbs = {};
+  Promise.all([loadGLB(MODEL_URLS.knight), loadGLB(MODEL_URLS.barbarian)]).then(([kn, ba]) => {
+    glbs.knight = kn; glbs.barbarian = ba;
     fighterDefs.forEach((d, i) => {
-      const m = i === 0 ? g.scene : copies[i];
-      m.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(m, true), size = box.getSize(new THREE.Vector3());
-      const k = 3.4 / size.y; m.scale.setScalar(k); m.position.y = -box.min.y * k;
-      m.rotation.y = Math.PI;                       // the model faces away by default
-      m.traverse((o) => {
-        if (!o.isMesh) return;
-        o.frustumCulled = false;
-        if (d.tint) { o.material = o.material.clone(); o.material.color.multiply(d.tint); }
-        if (o.material.envMapIntensity !== undefined) o.material.envMapIntensity = 0.7;
-      });
-      fighters[i].add(m);
-      const mixer = new THREE.AnimationMixer(m);
-      const clip = g.animations.find((c) => c.name === d.clip) || g.animations[0];
-      if (clip) { const a = mixer.clipAction(clip); a.time = i * 0.7; a.play(); }
-      mixers.push(mixer);
-      const bone = (n) => m.getObjectByName("mixamorig" + n);
-      fighters[i].userData.rig = {
-        hips: bone("Hips"), spine: bone("Spine1"), chest: bone("Spine2"), head: bone("Head"),
-        lArm: bone("LeftArm"), lFore: bone("LeftForeArm"), lHand: bone("LeftHand"),
-        rArm: bone("RightArm"), rFore: bone("RightForeArm"), rHand: bone("RightHand"),
-        lUp: bone("LeftUpLeg"), lLeg: bone("LeftLeg"), lFoot: bone("LeftFoot"),
-        rUp: bone("RightUpLeg"), rLeg: bone("RightLeg"), rFoot: bone("RightFoot"),
-      };
-      fighters[i].userData.ready = true;
+      const src = glbs[d.key]; if (!src) return;
+      const f = FIGHT[d.key];
+      const r = rigUp(src, [f.idle, f.block, f.hit, ...f.attacks], 3.3, d.show);
+      fighters[i].add(r.m);
+      r.act[f.idle].play();
+      Object.assign(fighters[i].userData, r, { cur: r.act[f.idle], ready: true });
     });
     modelsLoaded = 1;
-  }, undefined, () => { modelsLoaded = 1; });
-  setPct(50);
-
-  /* ---------- fight choreography: bones are aimed by direction in each fighter's own frame ---------- */
-  // F = toward the opponent, U = up, Rt = the fighter's right. Directions are mixed from these, so a jab
-  // really points at the other fighter's head whatever way the model's bones are oriented internally.
-  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _pq = new THREE.Quaternion();
-  function aim(bone, child, dir, w) {
-    if (!bone || !child || w <= 0) return;
-    bone.getWorldPosition(_a); child.getWorldPosition(_b);
-    _b.sub(_a).normalize();
-    _q.setFromUnitVectors(_b, _d.copy(dir).normalize());
-    bone.getWorldQuaternion(_q2); _q2.premultiply(_q);                    // wanted world rotation
-    bone.parent.getWorldQuaternion(_pq).invert(); _q2.premultiply(_pq);   // back to local
-    bone.quaternion.slerp(_q2, Math.min(1, w));
-    bone.updateMatrixWorld(true);
+    buildWarriors();
+  });
+  // play a one-shot move, then fall back to the idle loop
+  function playMove(u, name) {
+    const a = u.act[name]; if (!a) return 0;
+    const idle = u.act[FIGHT[u.key].idle];
+    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = false; a.enabled = true; a.setEffectiveWeight(1);
+    u.cur.crossFadeTo(a, 0.12, false); a.play(); u.cur = a;
+    const dur = a.getClip().duration;
+    clearTimeout(u.back);
+    u.back = setTimeout(() => { if (u.cur === a) { idle.reset().play(); a.crossFadeTo(idle, 0.2, false); u.cur = idle; } }, dur * 1000 - 200);
+    return dur;
   }
-  function turnWorld(bone, axis, ang) {
-    if (!bone || !ang) return;
-    _q.setFromAxisAngle(axis, ang);
-    bone.getWorldQuaternion(_q2); _q2.premultiply(_q);
-    bone.parent.getWorldQuaternion(_pq).invert(); _q2.premultiply(_pq);
-    bone.quaternion.copy(_q2); bone.updateMatrixWorld(true);
-  }
-  const pulse = (p, a, b) => { const x = (p - a) / (b - a); return x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI); };
-  const mix3 = (out, F, U, Rt, f, u, r) => out.set(0, 0, 0).addScaledVector(F, f).addScaledVector(U, u).addScaledVector(Rt, r);
-  const vF = new THREE.Vector3(), vU = new THREE.Vector3(0, 1, 0), vR = new THREE.Vector3(), vT = new THREE.Vector3();
-  // one exchange lasts ROUND seconds; fighters take turns attacking. Moves: jab-cross combo, or a high kick.
-  const ROUND = 2.6;
-  function fightPose(h, t, attacker, move, p) {
-    const r = h.userData.rig; if (!r) return { lunge: 0, hit: 0 };
-    h.updateMatrixWorld(true);
-    vF.set(0, 0, 1).applyQuaternion(h.getWorldQuaternion(_pq)).setY(0).normalize();
-    vR.crossVectors(vF, vU).normalize();
-    const breathe = Math.sin(t * 5) * 0.04;
-    // bladed fighting stance: chest turned a little, chin down
-    turnWorld(r.hips, vU, -0.35);
-    turnWorld(r.chest, vU, 0.15);
-    let jab = 0, cross = 0, kick = 0, block = 0, hit = 0, lunge = 0;
-    if (attacker) {
-      if (move === 0) { jab = pulse(p, 0.12, 0.34); cross = pulse(p, 0.36, 0.6); lunge = Math.max(jab * 0.6, cross); }
-      else { kick = pulse(p, 0.15, 0.62); lunge = kick * 0.7; }
-    } else {
-      block = Math.min(1, pulse(p, 0.05, 0.7) * 1.6);
-      hit = move === 0 ? pulse(p, 0.44, 0.66) : pulse(p, 0.32, 0.56);
-    }
-    // torso: rotate into punches, rock back when hit
-    turnWorld(r.chest, vU, cross * 0.55 - jab * 0.2);
-    turnWorld(r.spine, vR, -hit * 0.35 + kick * 0.25);
-    // arms: guard by default (fists up by the chin), straight out for punches
-    const guardUp = 0.55 + block * 0.25;
-    [["l", -1, jab], ["r", 1, cross]].forEach(([k, side, strike]) => {
-      const arm = r[k + "Arm"], fore = r[k + "Fore"], hand = r[k + "Hand"];
-      aim(arm, fore, mix3(vT, vF, vU, vR, 0.55, -0.55 + breathe, side * 0.42), 1);
-      aim(fore, hand, mix3(vT, vF, vU, vR, 0.5, guardUp, -side * 0.38), 1);
-      if (strike > 0) {
-        aim(arm, fore, mix3(vT, vF, vU, vR, 1, 0.08, -side * 0.06), strike);
-        aim(fore, hand, mix3(vT, vF, vU, vR, 1, 0.1, -side * 0.08), strike);
-      }
-    });
-    // legs: a wide stance; the right leg snaps up and out for a kick
-    aim(r.lUp, r.lLeg, mix3(vT, vF, vU, vR, 0.32, -1, -0.12), 0.9);
-    aim(r.lLeg, r.lFoot, mix3(vT, vF, vU, vR, 0.05, -1, -0.05), 0.9);
-    aim(r.rUp, r.rLeg, mix3(vT, vF, vU, vR, -0.3, -1, 0.14), 0.9);
-    aim(r.rLeg, r.rFoot, mix3(vT, vF, vU, vR, -0.25, -1, 0.05), 0.9);
-    if (kick > 0) {
-      aim(r.rUp, r.rLeg, mix3(vT, vF, vU, vR, 1, 0.35, 0.1), kick);
-      aim(r.rLeg, r.rFoot, mix3(vT, vF, vU, vR, 1, 0.45, 0.05), kick);
-    }
-    return { lunge, hit: Math.max(jab > 0.85 ? jab : 0, cross > 0.85 ? cross : 0, kick > 0.85 ? kick : 0) };
-  }
+  setPct(50);  setPct(50);
 
   /* ---------- 2. stations: six consoles on a turning ring ---------- */
   const ST_CENTER = new THREE.Vector3(0, 0, -40), ST_R = 5.4;
@@ -407,146 +353,37 @@ if (renderer) {
   });
   setPct(65);
 
-  /* ---------- 3. warriors hall: armoured warriors built from code ---------- */
+  /* ---------- 3. warriors hall: the Knight, the Barbarian and a hooded Rogue on plinths ---------- */
   const GEN_Z = -80;
   const genre = new THREE.Group(); genre.position.set(0, 0, GEN_Z); scene.add(genre);
-  const skin = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.55, sheen: 0.4 });
-  const cloth = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0 });
-  const cap = (r, l, m, x, y, z, rz = 0, rx = 0) => { const o = mesh(new THREE.CapsuleGeometry(r, l, 6, 14), m, x, y, z); o.rotation.z = rz; o.rotation.x = rx; return o; };
   function avatarPad(c) {
     const g = new THREE.Group();
     g.add(mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.2, 56), metal(0x17120d, 0.45), 0, 0.1, 0));
     const r = mesh(new THREE.TorusGeometry(0.97, 0.03, 8, 90), neon(c, 2.4), 0, 0.21, 0); r.rotation.x = Math.PI / 2; g.add(r);
-    const holo = mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.2, 40, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.025, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 1.8, 0);
+    const holo = mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.2, 40, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.03, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 1.8, 0);
     g.add(holo); return g;
   }
-  // Ulfr: a horned-helmet berserker with a battle axe
-  function berserker() {
-    const g = new THREE.Group(), fur = cloth(0x5a4636, 0.95), leather = cloth(0x3b2a20, 0.7), steel = metal(0xa9adb8, 0.3), sk = skin(0xe0a882);
-    g.add(cap(0.13, 0.42, cloth(0x2a2a30), -0.18, 0.42, 0), cap(0.13, 0.42, cloth(0x2a2a30), 0.18, 0.42, 0));
-    g.add(mesh(RB(0.24, 0.16, 0.34, 0.05), leather, -0.18, 0.1, 0.05), mesh(RB(0.24, 0.16, 0.34, 0.05), leather, 0.18, 0.1, 0.05));
-    g.add(mesh(RB(0.78, 0.8, 0.48, 0.14), cloth(0x6e2b22, 0.8), 0, 1.15, 0));
-    g.add(mesh(RB(0.82, 0.1, 0.52, 0.04), metal(0xc9a23a, 0.35), 0, 0.82, 0));
-    const mantle = mesh(new THREE.SphereGeometry(0.58, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2.2), fur, 0, 1.42, -0.02); mantle.scale.set(1.15, 0.55, 0.95); g.add(mantle);
-    g.add(cap(0.12, 0.45, sk, -0.52, 1.1, 0, 0.25), cap(0.12, 0.45, sk, 0.55, 1.15, 0.05, -0.5));
-    g.add(mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.2, 16), leather, -0.6, 0.86, 0), mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.2, 16), leather, 0.72, 0.95, 0.08));
-    const head = new THREE.Group();
-    head.add(mesh(RB(0.48, 0.5, 0.46, 0.18), sk));
-    const beard = mesh(new THREE.ConeGeometry(0.24, 0.5, 20), cloth(0xc0571e, 0.9), 0, -0.3, 0.12); beard.rotation.x = Math.PI; head.add(beard);
-    head.add(mesh(new THREE.SphereGeometry(0.035, 10, 8), plastic(0x101015), -0.1, 0.03, 0.235), mesh(new THREE.SphereGeometry(0.035, 10, 8), plastic(0x101015), 0.1, 0.03, 0.235));
-    head.add(mesh(new THREE.SphereGeometry(0.28, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), steel, 0, 0.1, 0));
-    head.add(mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), steel, 0, 0.02, 0.25));
-    [-1, 1].forEach((sd) => { const horn = mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(sd * 0.24, 0.2, 0), new THREE.Vector3(sd * 0.5, 0.25, 0), new THREE.Vector3(sd * 0.48, 0.6, -0.05)), 16, 0.05, 8), plastic(0xf1e6cf, 0.4)); head.add(horn); });
-    head.position.y = 1.86; g.add(head);
-    const axe = new THREE.Group();
-    axe.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 12), cloth(0x6b4a2a, 0.8), 0, 0.2, 0));
-    const blade = new THREE.Shape(); blade.moveTo(0, 0.2); blade.quadraticCurveTo(0.45, 0.35, 0.42, 0); blade.quadraticCurveTo(0.45, -0.35, 0, -0.2); blade.lineTo(0, 0.2);
-    const bg = new THREE.ExtrudeGeometry(blade, { depth: 0.04, bevelEnabled: false }); bg.translate(0, 0, -0.02);
-    [-1, 1].forEach((sd) => { const b = mesh(bg, steel, 0.03 * sd, 0.82, 0); b.scale.x = sd; axe.add(b); });
-    axe.add(mesh(new THREE.TorusGeometry(0.42, 0.012, 6, 40, Math.PI * 0.6), neon(C.orange, 2.4), 0.03, 0.82, 0.03));
-    axe.position.set(0.76, 0.8, 0.15); axe.rotation.z = -0.25; g.add(axe);
-    g.userData = { anim: axe }; return g;
-  }
-  // Kilo: a tactical operator with night-vision goggles and rifle
-  function operator() {
-    const g = new THREE.Group(), olive = cloth(0x3d4a2e, 0.85), dark = cloth(0x1d1f22, 0.7), gear = cloth(0x2b2f25, 0.8);
-    g.add(cap(0.13, 0.45, olive, -0.17, 0.45, 0), cap(0.13, 0.45, olive, 0.17, 0.45, 0));
-    g.add(mesh(RB(0.24, 0.16, 0.32, 0.05), dark, -0.17, 0.1, 0.04), mesh(RB(0.24, 0.16, 0.32, 0.05), dark, 0.17, 0.1, 0.04));
-    g.add(mesh(RB(0.72, 0.78, 0.44, 0.12), olive, 0, 1.15, 0));
-    g.add(mesh(RB(0.76, 0.6, 0.5, 0.08), gear, 0, 1.2, 0.01));
-    [-0.22, 0, 0.22].forEach((x) => g.add(mesh(RB(0.17, 0.2, 0.1, 0.03), olive, x, 1.05, 0.28)));
-    g.add(cap(0.11, 0.42, olive, -0.48, 1.1, 0.12, 0.2, -0.6), cap(0.11, 0.42, olive, 0.45, 1.1, 0.2, -0.3, -0.9));
-    const head = new THREE.Group();
-    head.add(mesh(RB(0.42, 0.46, 0.42, 0.16), dark));
-    head.add(mesh(new THREE.SphereGeometry(0.27, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), olive, 0, 0.06, 0));
-    const rim = mesh(new THREE.TorusGeometry(0.27, 0.03, 8, 40), olive, 0, 0.06, 0); rim.rotation.x = Math.PI / 2; head.add(rim);
-    [-0.08, 0.08].forEach((x) => { const t = mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.14, 16), dark, x, 0.12, 0.27); t.rotation.x = Math.PI / 2; head.add(t); head.add(mesh(new THREE.CircleGeometry(0.045, 16), neon(C.lime, 3), x, 0.12, 0.345)); });
-    head.position.y = 1.82; g.add(head);
-    const rifle = new THREE.Group();
-    rifle.add(mesh(RB(0.12, 0.16, 0.9, 0.03), dark, 0, 0, 0));
-    const barrel = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 10), metal(0x2c2f36), 0, 0.02, 0.65); barrel.rotation.x = Math.PI / 2; rifle.add(barrel);
-    const scope = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 14), metal(0x2c2f36), 0, 0.13, 0.05); scope.rotation.x = Math.PI / 2; rifle.add(scope);
-    rifle.add(mesh(new THREE.BoxGeometry(0.08, 0.22, 0.1), dark, 0, -0.16, 0.12));
-    const laser = mesh(new THREE.CylinderGeometry(0.006, 0.006, 3, 6), neon(0xff2030, 3), 0.06, 0.02, 2.0); laser.rotation.x = Math.PI / 2; rifle.add(laser);
-    rifle.position.set(0.12, 1.2, 0.42); rifle.rotation.y = -0.25; g.add(rifle);
-    g.userData = { anim: rifle }; return g;
-  }
-  // Blaze: a street racer in a hoodie, cap and shades
-  function racer() {
-    const g = new THREE.Group(), hood = cloth(0xff7a1a, 0.8), denim = cloth(0x2f4e86, 0.85), sk = skin(0x8d5a3b);
-    g.add(cap(0.13, 0.45, denim, -0.17, 0.45, 0), cap(0.13, 0.45, denim, 0.17, 0.45, 0));
-    g.add(mesh(RB(0.26, 0.15, 0.36, 0.06), plastic(0xf5f5f5, 0.5), -0.17, 0.09, 0.05), mesh(RB(0.26, 0.15, 0.36, 0.06), plastic(0xf5f5f5, 0.5), 0.17, 0.09, 0.05));
-    [-0.17, 0.17].forEach((x) => g.add(mesh(new THREE.BoxGeometry(0.27, 0.03, 0.37), neon(C.pink, 2.2), x, 0.02, 0.05)));
-    g.add(mesh(RB(0.76, 0.82, 0.46, 0.18), hood, 0, 1.15, 0));
-    g.add(mesh(RB(0.4, 0.16, 0.08, 0.05), cloth(0xd9620f), 0, 0.98, 0.24));
-    const hd = mesh(new THREE.TorusGeometry(0.22, 0.09, 12, 30), hood, 0, 1.6, -0.12); hd.rotation.x = 0.4; g.add(hd);
-    const chain = mesh(new THREE.TorusGeometry(0.16, 0.018, 8, 40), metal(0xffcf4a, 0.2), 0, 1.4, 0.2); chain.rotation.x = 1.25; g.add(chain);
-    g.add(cap(0.12, 0.42, hood, -0.5, 1.12, 0, 0.18), cap(0.12, 0.42, hood, 0.5, 1.12, 0, -0.18));
-    g.add(mesh(new THREE.SphereGeometry(0.1, 14, 10), sk, -0.56, 0.78, 0), mesh(new THREE.SphereGeometry(0.1, 14, 10), sk, 0.56, 0.78, 0));
-    const head = new THREE.Group();
-    head.add(mesh(RB(0.44, 0.48, 0.44, 0.18), sk));
-    head.add(mesh(RB(0.4, 0.09, 0.06, 0.03), plastic(0x050508, 0.05, 0.4), 0, 0.03, 0.22));
-    head.add(mesh(new THREE.BoxGeometry(0.36, 0.02, 0.02), neon(C.cyan, 2), 0, 0.055, 0.255));
-    const crown = mesh(new THREE.SphereGeometry(0.25, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), cloth(0x16161a, 0.6), 0, 0.12, 0); head.add(crown);
-    const brim = mesh(RB(0.3, 0.03, 0.22, 0.012), cloth(0x16161a), 0, 0.13, -0.3); head.add(brim);
-    head.position.y = 1.85; g.add(head);
-    const keys = new THREE.Group(); keys.add(mesh(RB(0.08, 0.14, 0.03, 0.02), plastic(0x111111)), mesh(new THREE.TorusGeometry(0.05, 0.01, 6, 20), metal(0xd0d4dc), 0, 0.1, 0));
-    keys.position.set(0.56, 0.62, 0.05); g.add(keys);
-    g.userData = { anim: keys }; return g;
-  }
-  // Nova: a space trooper in white and orange armour with a jetpack
-  function trooper() {
-    const g = new THREE.Group(), white = plastic(0x8a93a3, 0.6, 0.15), orange = plastic(0xff8a1f, 0.4), dark = plastic(0x22252c, 0.4);
-    g.add(mesh(RB(0.26, 0.55, 0.3, 0.1), white, -0.18, 0.4, 0), mesh(RB(0.26, 0.55, 0.3, 0.1), white, 0.18, 0.4, 0));
-    g.add(mesh(RB(0.28, 0.14, 0.36, 0.05), dark, -0.18, 0.08, 0.04), mesh(RB(0.28, 0.14, 0.36, 0.05), dark, 0.18, 0.08, 0.04));
-    g.add(mesh(RB(0.74, 0.78, 0.48, 0.16), white, 0, 1.15, 0));
-    g.add(mesh(new THREE.CircleGeometry(0.09, 24), neon(C.cyan, 2.6), 0, 1.25, 0.245));
-    g.add(mesh(RB(0.76, 0.12, 0.5, 0.05), dark, 0, 0.82, 0));
-    g.add(mesh(RB(0.32, 0.26, 0.44, 0.1), orange, -0.5, 1.48, 0), mesh(RB(0.32, 0.26, 0.44, 0.1), orange, 0.5, 1.48, 0));
-    g.add(cap(0.11, 0.4, white, -0.52, 1.1, 0, 0.1), cap(0.11, 0.4, white, 0.52, 1.1, 0.1, -0.4));
-    const pack = new THREE.Group(), flames = [];
-    [-0.15, 0.15].forEach((x) => { pack.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.6, 20), dark, x, 0, 0)); const f = mesh(new THREE.ConeGeometry(0.09, 0.35, 16), neon(C.orange, 3), x, -0.48, 0); f.rotation.x = Math.PI; pack.add(f); flames.push(f); });
-    pack.position.set(0, 1.15, -0.36); g.add(pack);
-    const head = new THREE.Group();
-    head.add(mesh(RB(0.52, 0.5, 0.52, 0.22), white));
-    const visor = mesh(new THREE.SphereGeometry(0.27, 32, 16, -Math.PI * 0.32, Math.PI * 0.64, Math.PI * 0.32, Math.PI * 0.3), new THREE.MeshPhysicalMaterial({ color: 0x0a2a3a, roughness: 0.05, metalness: 0.6, clearcoat: 1, emissive: 0x0a5a7a, emissiveIntensity: 0.6 }), 0, 0.02, 0.02); head.add(visor);
-    head.add(mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 8), dark, 0.2, 0.32, 0), mesh(new THREE.SphereGeometry(0.03, 10, 8), neon(C.orange, 2.4), 0.2, 0.44, 0));
-    head.position.y = 1.86; g.add(head);
-    const gun = new THREE.Group(); gun.add(mesh(RB(0.1, 0.12, 0.36, 0.03), dark), mesh(new THREE.BoxGeometry(0.02, 0.02, 0.3), neon(C.cyan, 2.4), 0, 0.07, 0.02));
-    gun.position.set(0.58, 0.95, 0.25); g.add(gun);
-    g.userData = { anim: gun, flames }; return g;
-  }
-  // Titan-X: a heavy mech with shoulder cannons
-  function mech() {
-    const g = new THREE.Group(), gun = metal(0x3a4048, 0.55), teal = plastic(0x14a8a0, 0.45, 0.2), dark = metal(0x1c1f24, 0.6);
-    [-0.24, 0.24].forEach((x) => { g.add(mesh(RB(0.3, 0.6, 0.36, 0.06), gun, x, 0.45, 0)); g.add(mesh(RB(0.34, 0.16, 0.5, 0.05), dark, x, 0.09, 0.06)); g.add(mesh(RB(0.32, 0.18, 0.1, 0.04), teal, x, 0.62, 0.2)); });
-    g.add(mesh(RB(1.0, 0.82, 0.62, 0.1), gun, 0, 1.2, 0));
-    g.add(mesh(RB(0.56, 0.46, 0.08, 0.06), teal, 0, 1.24, 0.31));
-    const core = mesh(new THREE.OctahedronGeometry(0.11, 0), neon(C.yellow, 2.8), 0, 1.24, 0.37); g.add(core);
-    [-1, 1].forEach((sd) => {
-      g.add(mesh(RB(0.36, 0.34, 0.5, 0.08), teal, sd * 0.68, 1.5, 0));
-      g.add(mesh(RB(0.24, 0.62, 0.3, 0.06), gun, sd * 0.7, 0.98, 0.05));
-      g.add(mesh(RB(0.3, 0.26, 0.32, 0.06), dark, sd * 0.7, 0.58, 0.08));
-      const can = mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.6, 16), dark, sd * 0.68, 1.78, 0.12); can.rotation.x = Math.PI / 2; g.add(can);
-      g.add(mesh(new THREE.CircleGeometry(0.05, 16), neon(C.yellow, 2.4), sd * 0.68, 1.78, 0.425));
-    });
-    const head = new THREE.Group();
-    head.add(mesh(RB(0.38, 0.28, 0.36, 0.06), gun));
-    head.add(mesh(new THREE.BoxGeometry(0.3, 0.05, 0.02), neon(C.yellow, 3), 0, 0.02, 0.19));
-    head.add(mesh(new THREE.BoxGeometry(0.03, 0.22, 0.12), teal, 0, 0.2, 0));
-    head.position.y = 1.78; g.add(head);
-    g.scale.setScalar(1.08);
-    g.userData = { anim: head, core }; return g;
-  }
-  const avatarDefs = [[berserker, C.ember], [mech, C.gold], [trooper, C.orange]];
-  const avatars = avatarDefs.map(([f, c]) => {
-    const holder = new THREE.Group();
-    holder.add(avatarPad(c));
-    const m = f(); m.position.y = 0.2; holder.add(m);
-    genre.add(holder);
-    return { holder, m };
+  const warriorDefs = [
+    { key: "knight", c: C.gold, idle: "2H_Melee_Idle", show: ["2H_Sword"] },
+    { key: "barbarian", c: C.ember, idle: "Idle", show: ["1H_Axe", "Barbarian_Round_Shield"] },
+    { key: "rogue", c: C.orange, idle: "Idle", strike: "Dualwield_Melee_Attack_Stab", show: ["Knife", "Knife_Offhand"] },
+  ];
+  const avatars = warriorDefs.map((d) => {
+    const holder = new THREE.Group(); holder.add(avatarPad(d.c)); genre.add(holder);
+    return { holder, d, m: null };
   });
-
+  // loaded after the fighters, so the hero comes first; the knight and barbarian files are already cached
+  async function buildWarriors() {
+    glbs.rogue = await loadGLB(MODEL_URLS.rogue);
+    avatars.forEach((o, i) => {
+      const src = glbs[o.d.key]; if (!src) return;
+      const r = rigUp(src, [o.d.idle, o.d.strike].filter(Boolean), 2.3, o.d.show);
+      r.m.position.y += 0.2; o.holder.add(r.m);
+      const a = r.act[o.d.idle]; a.time = i * 0.6; a.play();
+      Object.assign(o, { m: r.m, act: r.act, key: o.d.key, cur: a });
+      if (o.d.strike) setInterval(() => { if (!reduce) { const dur = o.act[o.d.strike]; dur.reset().setLoop(THREE.LoopOnce, 1); o.cur.crossFadeTo(dur.play(), 0.15, false); o.cur = dur; setTimeout(() => { o.act[o.d.idle].reset().play(); dur.crossFadeTo(o.act[o.d.idle], 0.25, false); o.cur = o.act[o.d.idle]; }, dur.getClip().duration * 1000 - 250); } }, 5200);
+    });
+  }
 
   /* ---------- 4. garage: an original armoured racer on a turntable ---------- */
   const ncRig = new THREE.Group(); scene.add(ncRig);
@@ -613,7 +450,7 @@ if (renderer) {
   function layout() {
     const m = isMobile(), tab = innerWidth < 1000;
     arena.scale.setScalar(m ? 0.82 : 1);
-    arena.position.x = m ? 0 : tab ? 1.6 : 3.0;
+    arena.position.x = m ? 0 : tab ? 1.6 : innerWidth > 1500 ? 4.1 : 3.0;
     const gap = m ? 1.25 : 2.2;
     avatars.forEach((o, i) => { o.holder.position.set(m ? (i - 1) * gap : 2.6 + i * gap * 1.2, 0, m ? 0 : -i * 0.6); o.holder.scale.setScalar(m ? 0.62 : 1.25); });
     garage.position.x = m ? 0 : tab ? 2.5 : 4.2;
@@ -663,7 +500,7 @@ if (renderer) {
   composer.addPass(new RenderPass(scene, camera));
   let useComposer = Q.bloom > 0;
   const bloomDiv = Q.bloom || 4;
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / bloomDiv, innerHeight / bloomDiv), 0.7, 0.55, 0.9);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / bloomDiv, innerHeight / bloomDiv), 0.55, 0.4, 1.3);
   composer.addPass(bloom);
   const draw = () => { if (useComposer) composer.render(); else renderer.render(scene, camera); };
   const fx = new ShaderPass({
@@ -673,13 +510,13 @@ if (renderer) {
       float r(vec2 c){ return fract(sin(dot(c, vec2(12.9898,78.233))) * 43758.5453); }
       void main(){
         vec3 c = texture2D(tDiffuse, vUv).rgb;
-        c += (r(vUv * 900.0 + uT) - 0.5) * 0.03;
+        c += (r(vUv * 900.0 + uT) - 0.5) * 0.025;
         float l = length(vUv - 0.5); c *= 1.0 - smoothstep(0.4, 0.95, l) * 0.65;
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
-  composer.addPass(fx);
   composer.addPass(new OutputPass());
+  composer.addPass(fx);                 // grain + vignette after the colour conversion, so dark areas stay dark
 
   addEventListener("resize", () => {
     renderer.setPixelRatio(pixelRatio());
@@ -695,7 +532,7 @@ if (renderer) {
   /* ---------- animate ---------- */
   const clock = { last: performance.now(), elapsedTime: 0, getDelta() { const n = performance.now(), d = (n - this.last) / 1000; this.last = n; this.elapsedTime += d; return d; } };
   const tmp = new THREE.Vector3();
-  let ringAngle = 0, visible = true;
+  let ringAngle = 0, visible = true, fightTurn = 0, nextMove = 1.6, impactAt = -9;
   document.addEventListener("visibilitychange", () => { visible = !document.hidden; });
 
   // adaptive quality: watch real frame times and step down (sharpness, then bloom, then a 30 fps cap) if the device struggles
@@ -735,26 +572,31 @@ if (renderer) {
     floorMat.uniforms.uT.value = t; floorMat.uniforms.uCam.value.copy(camera.position);
     skyMat.uniforms.uT.value = t; emberMat.uniforms.uT.value = t; fx.uniforms.uT.value = t;
 
-    // fighters: rise in when loaded, face each other square-on and trade blows
+    // fighters: rise in when loaded, face each other and trade real moves; the defender blocks or takes the hit
     mixers.forEach((m2) => m2.update(dt));
-    const ft = J.fightT !== undefined ? J.fightT : t;          // J.fightT freezes the fight for testing
-    const round = Math.floor(ft / ROUND), p = (ft % ROUND) / ROUND, move = Math.floor(round / 2) % 2;
-    let impact = 0;
+    const ready = fighters.every((h) => h.userData.ready);
+    if (ready && !reduce && t >= nextMove) {
+      const ai = fightTurn % 2, A = fighters[ai].userData, D = fighters[1 - ai].userData;
+      const move = FIGHT[A.key].attacks[Math.floor(fightTurn / 2) % 3];
+      const dur = playMove(A, move);
+      const land = dur * 0.42;
+      setTimeout(() => { playMove(D, Math.random() < 0.5 ? FIGHT[D.key].block : FIGHT[D.key].hit); impactAt = clock.elapsedTime; }, land * 1000);
+      A.lungeFrom = t; A.lungeDur = dur;
+      nextMove = t + dur + 0.55; fightTurn++;
+    }
     fighters.forEach((h, i) => {
       const u = h.userData; if (!u.ready) return;
       if (u.start < 0) u.start = clock.elapsedTime + i * 0.2;
       const k = reduce ? 1 : THREE.MathUtils.clamp((clock.elapsedTime - u.start) / 1.0, 0, 1), e = 1 - Math.pow(1 - k, 3);
-      const attacker = round % 2 === i;
-      h.rotation.set(0, -u.side * Math.PI / 2, 0);              // square on to the opponent
+      const lp2 = u.lungeFrom !== undefined ? THREE.MathUtils.clamp((t - u.lungeFrom) / u.lungeDur, 0, 1) : 1;
+      const step = Math.sin(lp2 * Math.PI) * 0.6;
+      h.position.set(u.side * (1.7 - step), 0.5 - (1 - e) * 1.5, 0);
+      h.rotation.set(0, -u.side * Math.PI / 2, 0);
       h.scale.setScalar(0.6 + 0.4 * e);
-      const res = fightPose(h, ft, attacker, move, p);
-      const bounce = Math.abs(Math.sin(ft * 5 + i)) * 0.06;
-      const push = attacker ? res.lunge * 0.55 : -(move === 0 ? pulse(p, 0.44, 0.75) : pulse(p, 0.32, 0.65)) * 0.35;
-      h.position.set(u.side * (1.85 - push), 0.5 - (1 - e) * 1.5 + bounce, 0);
-      impact = Math.max(impact, attacker ? res.hit : 0);
     });
-    flash.material.opacity = impact > 0 ? (impact - 0.85) * 4 : 0;
-    flash.scale.setScalar(0.5 + impact * 1.1);
+    const since = clock.elapsedTime - impactAt, impact = since >= 0 && since < 0.25 ? 1 - since / 0.25 : 0;
+    flash.material.opacity = impact * 0.9;
+    flash.scale.setScalar(0.6 + impact * 1.2);
     stageGlow.material.opacity = 0.12 + impact * 0.15;
 
     // stations: turn the ring so the chosen console faces the camera
@@ -772,14 +614,8 @@ if (renderer) {
       s.model.position.y = on ? 0.12 + Math.sin(t * 2) * 0.05 : THREE.MathUtils.lerp(s.model.position.y, 0, 0.1);
     });
 
-    // warriors
-    avatars.forEach((o, i) => {
-      o.m.position.y = 0.2 + Math.sin(t * 1.6 + i) * 0.05;
-      o.m.rotation.y = -0.35 + Math.sin(t * 0.6 + i * 1.3) * 0.3 + mx * 0.5;
-      const u = o.m.userData; if (u.anim) u.anim.rotation.x = Math.sin(t * 1.8 + i) * 0.12;
-      if (u.flames) u.flames.forEach((f, k) => f.scale.y = 0.8 + Math.abs(Math.sin(t * 20 + k)) * 0.5);
-      if (u.core) u.core.rotation.y = t * 2;
-    });
+    // warriors: idle on their plinths, turning a little toward the cursor
+    avatars.forEach((o, i) => { if (o.m) o.m.rotation.y = -0.4 + Math.sin(t * 0.5 + i * 1.3) * 0.2 + mx * 0.5; });
 
     // garage: slow turntable, idling engine
     turn.rotation.y = -0.6 + t * 0.25;
