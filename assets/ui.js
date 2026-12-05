@@ -1,5 +1,5 @@
-/* Batcave Gaming Lounge page UI: nav, reveals, counters, marquee, station carousel state, WhatsApp booking.
-   The 3D scene (world.js) reads window.JOYPIT.station (0..5, fractional while scrolling). */
+/* Batcave Gaming Lounge page UI: nav, VS intro, station select, bat scroller, WhatsApp booking.
+   The 3D scene (world.js) reads window.JOYPIT.station (0..5) and window.JOYPIT.mouse. */
 (function () {
   /* ===== SETTINGS: change these ===== */
   var WHATSAPP_NUMBER = "8801XXXXXXXXX";          // country code + number, no + or spaces
@@ -8,13 +8,14 @@
   document.documentElement.classList.add("js");
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // stats are 0..10 for the bars on the select screen
   var STATIONS = [
-    { name: "PlayStation 5",   facts: "10 stations · 4K 120Hz screens · DualSense", price: "৳150", unit: "an hour" },
-    { name: "Xbox Series X",   facts: "6 stations · Game Pass library · 4 players", price: "৳150", unit: "an hour" },
-    { name: "Nintendo Switch", facts: "4 stations · party games · up to 8 players", price: "৳120", unit: "an hour" },
-    { name: "RTX gaming PC",   facts: "8 desks · 240Hz monitors · pro headsets",    price: "৳100", unit: "an hour" },
-    { name: "VR room",         facts: "2 rooms · wireless headsets · staff on hand", price: "৳200", unit: "per 30 min" },
-    { name: "Racing rig",      facts: "2 rigs · force-feedback wheel · bucket seat", price: "৳180", unit: "per 30 min" }
+    { name: "PlayStation 5",   short: "PS5",       seats: "10 seats", line: "4K 120Hz screens and DualSense controllers.", price: "৳150", unit: "an hour",    stats: [["Players", 4, "1–4"], ["Screen", 9, "55\" 4K"], ["Library", 9, "60+ games"]] },
+    { name: "Xbox Series X",   short: "Xbox",      seats: "6 seats",  line: "The whole Game Pass library, ready to play.", price: "৳150", unit: "an hour",    stats: [["Players", 4, "1–4"], ["Screen", 9, "55\" 4K"], ["Library", 10, "Game Pass"]] },
+    { name: "Nintendo Switch", short: "Switch",    seats: "4 seats",  line: "Party games for big groups on the sofa.",     price: "৳120", unit: "an hour",    stats: [["Players", 8, "up to 8"], ["Screen", 6, "50\" HD"], ["Library", 6, "25+ games"]] },
+    { name: "RTX gaming PC",   short: "Gaming PC", seats: "8 desks",  line: "240Hz monitors and pro headsets for ranked.", price: "৳100", unit: "an hour",    stats: [["Players", 1, "solo"], ["Screen", 10, "240Hz"], ["Library", 10, "Steam + more"]] },
+    { name: "VR room",         short: "VR",        seats: "2 rooms",  line: "Wireless headsets, with staff on hand.",      price: "৳200", unit: "per 30 min", stats: [["Players", 2, "1–2"], ["Screen", 8, "headset"], ["Library", 5, "15+ games"]] },
+    { name: "Racing rig",      short: "Racing",    seats: "2 rigs",   line: "Force-feedback wheel, pedals and bucket seat.", price: "৳180", unit: "per 30 min", stats: [["Players", 2, "1–2"], ["Screen", 9, "triple"], ["Library", 4, "racing"]] }
   ];
   window.JOYPIT = { station: 0, stations: STATIONS, mouse: { x: 0, y: 0 } };
 
@@ -32,55 +33,52 @@
     a.addEventListener("click", function () { nav.classList.remove("open"); burger.setAttribute("aria-expanded", "false"); });
   });
 
-  /* cursor glow + mouse for the 3D scene */
-  var glow = $("cursorGlow");
+  /* mouse for the 3D scene */
   addEventListener("pointermove", function (e) {
     window.JOYPIT.mouse.x = e.clientX / innerWidth - 0.5;
     window.JOYPIT.mouse.y = e.clientY / innerHeight - 0.5;
-    if (glow) { glow.style.left = e.clientX + "px"; glow.style.top = e.clientY + "px"; }
   }, { passive: true });
 
-  /* marquee */
-  var games = ["GTA VI", "EA Sports FC", "Tekken 8", "Valorant", "Resident Evil Requiem", "Call of Duty", "007 First Light", "Fortnite", "Gran Turismo 7", "Saros", "PUBG", "Mortal Kombat 1", "Cricket 24", "Nioh 3", "Counter-Strike 2", "Rocket League"];
-  function fill(el, list) {
-    el.textContent = "";
-    list.concat(list).forEach(function (g) { var s = document.createElement("span"); s.textContent = g; el.appendChild(s); });
-  }
-  fill($("mq1"), games);
-  
-
-  /* station tabs */
-  var tabs = $("stationTabs"), sec = $("stations");
-  STATIONS.forEach(function (s, i) {
+  /* station select: a character-select grid */
+  var grid = $("stationSelect"), bars = $("stBars");
+  STATIONS.forEach(function (st, i) {
     var b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "tab"); b.textContent = s.name.replace("Nintendo ", "").replace(" Series X", "");
-    b.addEventListener("click", function () {
-      var top = sec.offsetTop, span = sec.offsetHeight - innerHeight;
-      scrollTo({ top: top + span * ((i + 0.5) / STATIONS.length), behavior: reduce ? "auto" : "smooth" });
+    b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false");
+    var strong = document.createElement("strong"); strong.textContent = st.short;
+    var small = document.createElement("small"); small.textContent = st.seats;
+    b.appendChild(strong); b.appendChild(small);
+    b.addEventListener("click", function () { pick(i); });
+    b.addEventListener("keydown", function (e) {
+      var k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (k) { e.preventDefault(); var n = (i + k + STATIONS.length) % STATIONS.length; pick(n); grid.children[n].focus(); }
     });
-    tabs.appendChild(b);
+    grid.appendChild(b);
   });
-  var lastIdx = -1;
-  function setStation(i) {
-    if (i === lastIdx) return; lastIdx = i;
-    var s = STATIONS[i];
-    $("stNum").textContent = String(i + 1).padStart(2, "0") + " / 0" + STATIONS.length;
-    $("stName").textContent = s.name; $("stFacts").textContent = s.facts;
-    $("stPrice").textContent = s.price; $("stUnit").textContent = s.unit;
-    tabs.querySelectorAll("button").forEach(function (b, k) { b.setAttribute("aria-selected", String(k === i)); });
-    if (window.gsap && !reduce) gsap.fromTo("#stationInfo > *", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .45, stagger: .05, ease: "power3.out" });
+  st_bars();
+  function st_bars() {
+    STATIONS[0].stats.forEach(function () {
+      var li = document.createElement("li");
+      li.appendChild(document.createElement("span"));
+      var i = document.createElement("i"); i.appendChild(document.createElement("span")); li.appendChild(i);
+      li.appendChild(document.createElement("em"));
+      bars.appendChild(li);
+    });
   }
-  function onScrollStations() {
-    var top = sec.offsetTop, span = sec.offsetHeight - innerHeight;
-    var p = Math.min(1, Math.max(0, (scrollY - top) / span));
-    var f = p * STATIONS.length;                       // 0..6
-    window.JOYPIT.station = Math.min(STATIONS.length - 1, Math.max(0, f - 0.5));
-    setStation(Math.min(STATIONS.length - 1, Math.floor(f)));
-    $("stProgress").style.width = (p * 100) + "%";
+  function pick(i) {
+    var st = STATIONS[i];
+    window.JOYPIT.station = i;
+    Array.prototype.forEach.call(grid.children, function (b, k) { b.setAttribute("aria-checked", String(k === i)); b.tabIndex = k === i ? 0 : -1; });
+    $("stName").textContent = st.name; $("stLine").textContent = st.line;
+    $("stPrice").textContent = st.price; $("stUnit").textContent = st.unit;
+    $("stBook").setAttribute("data-pick", st.name);
+    Array.prototype.forEach.call(bars.children, function (li, k) {
+      var s = st.stats[k];
+      li.children[0].textContent = s[0];
+      li.children[1].firstChild.style.width = (s[1] * 10) + "%";
+      li.children[2].textContent = s[2];
+    });
   }
-  addEventListener("scroll", onScrollStations, { passive: true });
-  addEventListener("resize", onScrollStations);
-  onScrollStations();
+  pick(0);
 
   /* active nav link */
   var links = document.querySelectorAll(".nav__links a");
@@ -154,17 +152,18 @@
     gsap.registerPlugin(ScrollTrigger);
     gsap.ticker.lagSmoothing(0);   // on slow devices animations jump to time instead of crawling
     var tl = gsap.timeline({ defaults: { ease: "expo.out" } });
-    tl.from(".hero__title .line > span", { yPercent: 115, duration: 1.3, stagger: .12 })
-      .to(".hero .reveal", { opacity: 1, y: 0, duration: 1, stagger: .1 }, "-=.9");
-    document.querySelectorAll(".stats [data-count]").forEach(function (el) {
-      var o = { v: 0 };
-      gsap.to(o, { v: +el.dataset.count, duration: 2, delay: .6, ease: "power2.out", onUpdate: function () { el.textContent = Math.round(o.v) + (el.dataset.suffix || ""); } });
-    });
+    // the one orchestrated moment: health bars fill, VS slams in, then the headline
+    tl.from(".hud__side i span", { scaleX: 0, duration: 1.1, ease: "power3.out" })
+      .from(".vs", { scale: 1.6, opacity: 0, duration: .6, ease: "back.out(2)" }, "-=.6")
+      .from(".hero__title .line > span", { yPercent: 115, duration: 1.1, stagger: .1 }, "-=.3")
+      .to(".hero .reveal", { opacity: 1, y: 0, duration: .9, stagger: .08 }, "-=.8");
+    // round clock counts down from 99 while the page is open, like a fight timer
+    var clk = document.querySelector(".hud__clock"), n = 99;
+    setInterval(function () { n = n > 0 ? n - 1 : 99; clk.textContent = String(n).padStart(2, "0"); }, 1000);
     gsap.utils.toArray("main .reveal").forEach(function (el) {
       if (el.closest(".hero")) return;
       gsap.to(el, { opacity: 1, y: 0, duration: 1, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%" } });
     });
-    gsap.to("#mq1", { xPercent: -50, duration: 40, ease: "none", repeat: -1 });
   }
   window.JOYPIT.start = start;
   // Show the page as soon as the text and fonts are ready; the 3D scene fades in behind it when it has drawn.

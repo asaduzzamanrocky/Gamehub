@@ -5,200 +5,168 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Batcave Gaming Lounge | Barishal</title>
 <meta name="description" content="Batcave Gaming Lounge in Barishal: PlayStation 5, Xbox, Nintendo Switch, RTX gaming PCs, VR and racing rigs by the hour.">
-<meta name="theme-color" content="#05040b">
+<meta name="theme-color" content="#070605">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-
 <link rel="icon" href="favicon.png" type="image/png" sizes="192x192">
 <link rel="icon" href="favicon-48.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#05040b">
 <meta property="og:title" content="Batcave Gaming Lounge | Barishal">
 <meta property="og:image" content="assets/logo-batcave-lg.webp">
-<link rel="preload" href="assets/fonts/orbitron-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/style.css?v=cc3c90a329">
-<link rel="modulepreload" href="assets/world.26ae2d5a0c.js">
+<link rel="preload" href="assets/fonts/saira-extra-condensed-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/saira-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/style.css?v=374ff00dcf">
+<link rel="modulepreload" href="assets/world.6a9731b32f.js">
 </head>
 <body>
 
-<!-- loader -->
+<canvas id="world" aria-hidden="true"></canvas>
+
 <div class="loader" id="loader" aria-hidden="true">
   <img class="loader__logo" src="assets/logo-batcave-lg.webp" alt="" width="320" height="200">
-  <div class="loader__ring"></div>
-  <p class="loader__txt">LOADING ARENA <span id="loadPct">0</span>%</p>
+  <div class="loader__bar"><span id="loadBar"></span></div>
+  <p class="loader__pct"><span id="loadPct">0</span>%</p>
 </div>
-
-<canvas id="world" aria-hidden="true"></canvas>
-<div class="vignette" aria-hidden="true"></div>
-<div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
   <a href="#home" class="logo" aria-label="Batcave Gaming Lounge, back to top"><img src="assets/logo-batcave.webp" alt="Batcave Gaming Lounge" width="80" height="50"></a>
-  <nav class="nav__links" id="navLinks" aria-label="Main">
+  <nav class="nav__links" aria-label="Sections">
     <a href="#stations">Stations</a>
-    <a href="#genres">Genres</a>
-    <a href="#games">New games</a>
+    <a href="#games">Games</a>
+    <a href="#garage">Garage</a>
     <a href="#prices">Prices</a>
-    <a href="#book">Visit</a>
+    <a href="#visit">Visit</a>
   </nav>
-  <a href="#book" class="btn btn--sm btn--neon nav__cta">Book a station</a>
+  <a class="btn btn--gold nav__cta" href="#visit">Book a station</a>
   <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
 </header>
 
 <main>
-  <!-- HERO -->
-  <section class="sec hero" id="home" data-cam="hero">
-    <div class="wrap hero__grid">
-      <div class="hero__copy">
-        <p class="chip reveal"><i></i> Now open in Barishal</p>
-        <h1 class="hero__title">
-          <span class="line"><span class="glitch" data-text="LEVEL UP">LEVEL UP</span></span>
-          <span class="line"><span class="grad">YOUR GAME.</span></span>
-        </h1>
-        <p class="lead reveal">Batcave is Barishal's new gaming lounge: PS5, Xbox, Switch, RTX gaming PCs, VR and racing rigs under one neon roof. Walk in or book a station from <b>৳100 an hour</b>.</p>
-        <div class="btn-row reveal">
-          <a href="#book" class="btn btn--neon">Book a station <span aria-hidden="true">→</span></a>
-          <a href="#stations" class="btn btn--ghost">See the stations</a>
-        </div>
-        <dl class="stats reveal">
-          <div><dt>Stations</dt><dd data-count="30">0</dd></div>
-          <div><dt>Games</dt><dd data-count="150" data-suffix="+">0</dd></div>
-          <div><dt>Open daily</dt><dd data-count="12" data-suffix="h">0</dd></div>
-        </dl>
-      </div>
+  <!-- HERO: a fighting-game VS screen -->
+  <section class="hero" id="home" data-cam="hero">
+    <div class="hud" aria-hidden="true">
+      <div class="hud__side hud__side--p1"><b>Vandal</b><i><span></span></i></div>
+      <div class="hud__clock">99</div>
+      <div class="hud__side hud__side--p2"><b>Rook</b><i><span></span></i></div>
     </div>
-    <a class="scroll-cue" href="#stations"><span></span>Scroll to enter</a>
+    <p class="vs" aria-hidden="true">VS</p>
+    <div class="hero__copy">
+      <h1 class="hero__title"><span class="line"><span>Pick a fighter.</span></span><span class="line"><span>Grab a seat.</span></span></h1>
+      <p class="hero__lead reveal">Batcave is Barishal's gaming lounge: PS5, Xbox, Switch, RTX gaming PCs, VR and racing rigs. Walk in, or book a station from <b>৳100 an hour</b>.</p>
+      <div class="hero__cta reveal">
+        <a class="btn btn--gold" href="#visit">Book a station</a>
+        <a class="btn btn--ghost" href="#stations">See the stations</a>
+      </div>
+      <dl class="hero__facts reveal">
+        <div><dt>Stations</dt><dd>32</dd></div>
+        <div><dt>Games installed</dt><dd>150+</dd></div>
+        <div><dt>Open daily</dt><dd>12pm–12am</dd></div>
+      </dl>
+    </div>
   </section>
 
-  <!-- STATIONS (pinned: scrolling turns the carousel) -->
+  <!-- STATIONS: character-select grid -->
   <section class="sec stations" id="stations" data-cam="stations">
-    <div class="sticky">
-      <div class="wrap stations__grid">
-        <div class="panel glass reveal">
-          <p class="kicker">// SELECT YOUR PLATFORM</p>
-          <h2 class="h2">Six kinds of <span class="grad">station</span></h2>
-          <div class="station-info" id="stationInfo" aria-live="polite">
-            <span class="station-info__num" id="stNum">01 / 06</span>
-            <h3 class="station-info__name" id="stName">PlayStation 5</h3>
-            <p class="station-info__facts" id="stFacts">10 stations · 4K 120Hz screens · DualSense</p>
-            <p class="station-info__price"><span id="stPrice">৳150</span> <small id="stUnit">an hour</small></p>
-          </div>
-          <div class="station-tabs" id="stationTabs" role="tablist" aria-label="Stations"></div>
-          <div class="progress"><i id="stProgress"></i></div>
-        </div>
+    <div class="wrap stations__grid">
+      <div class="stations__pick">
+        <h2 class="title">Select your station</h2>
+        <p class="lead">Six kinds of setup. Pick one to see what you get.</p>
+        <div class="select" id="stationSelect" role="radiogroup" aria-label="Stations"></div>
       </div>
+      <article class="card-stats" id="stationInfo" aria-live="polite">
+        <h3 id="stName">PlayStation 5</h3>
+        <p id="stLine" class="card-stats__line"></p>
+        <ul class="bars" id="stBars"></ul>
+        <p class="card-stats__price"><b id="stPrice">৳150</b> <span id="stUnit">an hour</span></p>
+        <a class="btn btn--gold" href="#visit" id="stBook">Book this station</a>
+      </article>
     </div>
   </section>
 
-  <!-- GENRES: five original avatars, one per genre -->
-  <section class="sec genres" id="genres" data-cam="genres">
+  <!-- GAMES: the roster of warriors -->
+  <section class="sec games" id="games" data-cam="games">
     <div class="wrap">
-      <div class="head reveal">
-        <p class="kicker">Choose your main</p>
-        <h2 class="h2">Every genre. <span class="grad">One lounge.</span></h2>
-      </div>
-      <div class="genre__cards">
-        <article class="gcard glass reveal" style="--c:#ff6a3d"><h3>Action</h3><p class="who">Ulfr, the berserker</p><p>God of War Laufey, Nioh 3, Resident Evil Requiem</p></article>
-        <article class="gcard glass reveal" style="--c:#b6ff3b"><h3>Shooters</h3><p class="who">Kilo, the operator</p><p>007 First Light, Doom: The Dark Ages, Metro 2039</p></article>
-        <article class="gcard glass reveal" style="--c:#ff2e88"><h3>Open world</h3><p class="who">Blaze, the street racer</p><p>GTA VI, Assassin's Creed Black Flag Resynced</p></article>
-        <article class="gcard glass reveal" style="--c:#22e6ff"><h3>Sci-fi</h3><p class="who">Nova, the space trooper</p><p>Saros, Intergalactic: The Heretic Prophet</p></article>
-        <article class="gcard glass reveal" style="--c:#ffd23b"><h3>Mechs &amp; fighting</h3><p class="who">Titan-X, the mech</p><p>Tekken 8, Ace Combat 8, Street Fighter 6</p></article>
-      </div>
+      <h2 class="title">Every kind of fight</h2>
+      <p class="lead">More than 150 games are installed across the stations. The big 2027 releases go in on launch day.</p>
+      <ul class="roster">
+        <li><h3>Fighting</h3><p>Tekken 8, Street Fighter 6, Mortal Kombat 1</p></li>
+        <li><h3>Action</h3><p>God of War Laufey, Nioh 3, Resident Evil Requiem</p></li>
+        <li><h3>Shooters</h3><p>007 First Light, Call of Duty, Valorant, Counter-Strike 2</p></li>
+        <li><h3>Open world</h3><p>GTA VI, Assassin's Creed Black Flag Resynced</p></li>
+        <li><h3>Sports</h3><p>EA Sports FC, Cricket 24, NBA 2K</p></li>
+        <li><h3>Party</h3><p>Mario Kart, Overcooked, Fall Guys</p></li>
+      </ul>
     </div>
   </section>
 
-  <!-- SHELF: the latest and upcoming game discs -->
-  <section class="sec shelf" id="games" data-cam="shelf">
-    <div class="wrap shelf__grid">
-      <div class="shelf__copy">
-        <div class="head reveal">
-          <p class="kicker">New on the shelf</p>
-          <h2 class="h2">The hottest <span class="grad">discs</span></h2>
-          <p class="lead">The biggest PS5 games of 2026 are installed and ready. We'll get the big 2027 games on launch day.</p>
-        </div>
-        <div class="lists">
-          <div class="glass list reveal">
-            <h3><i class="dot dot--now"></i>Out now · 2026</h3>
-            <ul>
-              <li><b>Grand Theft Auto VI</b><span>Nov 19</span></li>
-              <li><b>Resident Evil Requiem</b><span>2026</span></li>
-              <li><b>007 First Light</b><span>2026</span></li>
-              <li><b>Saros</b><span>2026</span></li>
-              <li><b>Nioh 3</b><span>Feb 6</span></li>
-              <li><b>Doom: The Dark Ages – Revelations</b><span>2026</span></li>
-            </ul>
-          </div>
-          <div class="glass list reveal">
-            <h3><i class="dot dot--soon"></i>Coming · 2027</h3>
-            <ul>
-              <li><b>Until Dawn 2</b><span>Jan 28</span></li>
-              <li><b>God of War Laufey</b><span>Feb 16</span></li>
-              <li><b>Tomb Raider: Legacy of Atlantis</b><span>Early 2027</span></li>
-              <li><b>Metro 2039</b><span>Early 2027</span></li>
-              <li><b>Final Fantasy VII Revelation</b><span>Apr 8</span></li>
-              <li><b>Intergalactic: The Heretic Prophet</b><span>2027</span></li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="marquee" aria-label="Popular games">
-      <div class="marquee__track" id="mq1"></div>
+  <!-- GARAGE: racing rigs -->
+  <section class="sec garage" id="garage" data-cam="garage">
+    <div class="wrap garage__inner">
+      <h2 class="title">The garage</h2>
+      <p class="lead">Two full racing rigs with a force-feedback wheel, pedals and a bucket seat. Race the clock or race your friends side by side.</p>
+      <ul class="ticks">
+        <li>Gran Turismo 7, Forza Motorsport, F1 25</li>
+        <li>Wheel, pedals and shifter on every rig</li>
+        <li>৳180 for 30 minutes</li>
+      </ul>
+      <a class="btn btn--gold" href="#visit" data-pick="Racing rig">Book a rig</a>
     </div>
   </section>
 
   <!-- PRICES -->
   <section class="sec prices" id="prices" data-cam="prices">
     <div class="wrap prices__grid">
-      <div class="glass board reveal">
-        <p class="kicker">// INSERT COIN</p>
-        <h2 class="h2">Simple <span class="grad">prices</span></h2>
-        <ul class="rate">
-          <li><span>PlayStation 5 / Xbox</span><b>৳150<small>/hr</small></b></li>
-          <li><span>Nintendo Switch</span><b>৳120<small>/hr</small></b></li>
-          <li><span>RTX gaming PC</span><b>৳100<small>/hr</small></b></li>
-          <li><span>VR room</span><b>৳200<small>/30 min</small></b></li>
-          <li><span>Racing rig</span><b>৳180<small>/30 min</small></b></li>
-        </ul>
-        <div class="packs">
-          <div class="pack"><p>Squad pack</p><b>৳540</b><small>3 hrs · 4 players · snacks</small></div>
-          <div class="pack pack--hot"><p>Night pass</p><b>৳450</b><small>Fri &amp; Sat, 10pm–2am</small></div>
-          <div class="pack"><p>Monthly pass</p><b>৳2,450</b><small>25 hrs · PC &amp; VR</small></div>
-        </div>
+      <div>
+        <h2 class="title">Prices</h2>
+        <p class="lead">Pay per hour at the counter with cash, bKash, Nagad or card.</p>
+      </div>
+      <div class="price-cols">
+        <table class="rates">
+          <caption>By the hour</caption>
+          <tbody>
+            <tr><th scope="row">PlayStation 5 or Xbox</th><td>৳150 <small>an hour</small></td></tr>
+            <tr><th scope="row">Nintendo Switch</th><td>৳120 <small>an hour</small></td></tr>
+            <tr><th scope="row">RTX gaming PC</th><td>৳100 <small>an hour</small></td></tr>
+            <tr><th scope="row">VR room</th><td>৳200 <small>per 30 min</small></td></tr>
+            <tr><th scope="row">Racing rig</th><td>৳180 <small>per 30 min</small></td></tr>
+          </tbody>
+        </table>
+        <table class="rates">
+          <caption>Passes</caption>
+          <tbody>
+            <tr><th scope="row">Squad pack<small>3 hours, 4 players, snacks</small></th><td>৳540</td></tr>
+            <tr><th scope="row">Night pass<small>Fri and Sat, 10pm to 2am</small></th><td>৳450</td></tr>
+            <tr><th scope="row">Monthly pass<small>25 hours on PC and VR</small></th><td>৳2,450</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </section>
 
-  <!-- LOUNGE: what it's like inside -->
+  <!-- LOUNGE -->
   <section class="sec lounge" id="lounge" data-cam="lounge">
     <div class="wrap">
-      <div class="head reveal">
-        <p class="kicker">Inside the Batcave</p>
-        <h2 class="h2">Built for <span class="grad">long sessions</span></h2>
-      </div>
-      <div class="perks">
-        <div class="perk glass reveal"><span class="perk__ic">❄️</span><h3>Fully air-conditioned</h3><p>Cool and comfortable through every match, even in summer.</p></div>
-        <div class="perk glass reveal"><span class="perk__ic">⚡</span><h3>Fibre internet</h3><p>Low-ping wired connection for online ranked games.</p></div>
-        <div class="perk glass reveal"><span class="perk__ic">🪑</span><h3>Pro gaming chairs</h3><p>Reclining seats, big 4K screens and pro headsets.</p></div>
-        <div class="perk glass reveal"><span class="perk__ic">🍔</span><h3>Snack bar</h3><p>Burgers, fries, cold drinks and coffee brought to your seat.</p></div>
-        <div class="perk glass reveal"><span class="perk__ic">🎂</span><h3>Private party zone</h3><p>Birthdays and team nights with your own corner and a mini cup.</p></div>
-        <div class="perk glass reveal"><span class="perk__ic">🔌</span><h3>Backup power</h3><p>Generator backup keeps your game running during load-shedding.</p></div>
-      </div>
+      <h2 class="title">Built for long sessions</h2>
+      <dl class="perks">
+        <div><dt>Air-conditioned</dt><dd>Cool and comfortable through every match, even in summer.</dd></div>
+        <div><dt>Fibre internet</dt><dd>Low-ping wired connection for online ranked games.</dd></div>
+        <div><dt>Gaming chairs</dt><dd>Reclining seats, big 4K screens and pro headsets.</dd></div>
+        <div><dt>Snack bar</dt><dd>Burgers, fries, cold drinks and coffee brought to your seat.</dd></div>
+        <div><dt>Party corner</dt><dd>Birthdays and team nights with your own space and a mini tournament.</dd></div>
+        <div><dt>Backup power</dt><dd>A generator keeps your game running during load-shedding.</dd></div>
+      </dl>
     </div>
   </section>
 
-  <!-- BOOK + VISIT -->
-  <section class="sec book" id="book" data-cam="book">
-    <div class="wrap book__grid">
-      <form class="glass form reveal" id="bookForm" novalidate>
-        <p class="kicker">// RESERVE YOUR SPOT</p>
-        <h2 class="h2">Book a <span class="grad">station</span></h2>
-        <div class="row">
+  <!-- VISIT + BOOK -->
+  <section class="sec visit" id="visit" data-cam="visit">
+    <div class="wrap visit__grid">
+      <div>
+        <h2 class="title">Book a station</h2>
+        <p class="lead">Fill this in and WhatsApp opens with your booking written out. We confirm within the hour.</p>
+        <form class="form" id="bookForm" novalidate>
           <label>Name<input id="fName" required autocomplete="name" maxlength="60" minlength="2"></label>
           <label>Phone<input id="fPhone" type="tel" required autocomplete="tel" placeholder="01XXXXXXXXX" maxlength="16" inputmode="tel"></label>
-        </div>
-        <div class="row">
           <label>Station
             <select id="fStation">
               <option>PlayStation 5</option><option>Xbox Series X</option><option>Nintendo Switch</option>
@@ -206,38 +174,36 @@
             </select>
           </label>
           <label>Players<input id="fPlayers" type="number" min="1" max="10" step="1" value="2" maxlength="2"></label>
-        </div>
-        <div class="row">
           <label>Date<input id="fDate" type="date" required maxlength="10"></label>
           <label>Time<input id="fTime" type="time" required maxlength="5"></label>
-        </div>
-        <button class="btn btn--neon btn--full" type="submit">Send booking on WhatsApp</button>
-        <p class="note" id="formNote">Opens WhatsApp with your booking filled in. We confirm within the hour.</p>
-      </form>
-      <div class="visit reveal">
-        <div class="glass vcard"><span>📍</span><div><b>Location</b><p>Barishal city <small>(street address coming soon)</small></p></div></div>
-        <div class="glass vcard"><span>🕐</span><div><b>Opening hours</b><p>Sun–Thu 12pm–12am<br>Fri–Sat 12pm–2am</p></div></div>
-        <div class="glass vcard"><span>💳</span><div><b>Payment</b><p>Cash, bKash, Nagad or card</p></div></div>
-        <div class="glass vcard"><span>🎂</span><div><b>Birthdays &amp; groups</b><p>Private corner, snack platter and a mini tournament</p></div></div>
+          <button class="btn btn--gold btn--full" type="submit">Send booking on WhatsApp</button>
+          <p class="form__note" id="formNote" role="status"></p>
+        </form>
       </div>
+      <dl class="info">
+        <div><dt>Where</dt><dd>Barishal city<br><small>Street address coming soon</small></dd></div>
+        <div><dt>Hours</dt><dd>Sunday to Thursday, 12pm to 12am<br>Friday and Saturday, 12pm to 2am</dd></div>
+        <div><dt>Payment</dt><dd>Cash, bKash, Nagad or card</dd></div>
+        <div><dt>Birthdays and groups</dt><dd>Private corner, snack platter and a mini tournament</dd></div>
+      </dl>
     </div>
-    <footer class="foot">
-      <p>© <span id="yr"></span> Batcave Gaming Lounge, Barishal</p>
-    </footer>
   </section>
 </main>
+
+<footer class="foot">
+  <img src="assets/logo-batcave.webp" alt="" width="80" height="50">
+  <p>© <span id="yr"></span> Batcave Gaming Lounge, Barishal</p>
+</footer>
 
 <div class="batscroll" id="batScroll" aria-hidden="true">
   <div class="batscroll__fill" id="batFill"></div>
   <img class="batscroll__icon" id="batIcon" src="assets/scroll-bat.webp" alt="" width="160" height="61" draggable="false">
 </div>
-<a class="wa" id="waFloat" href="#book" aria-label="Chat on WhatsApp">
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm4.5 12.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>
-</a>
+<a class="wa" id="waFloat" href="#visit" aria-label="Chat on WhatsApp"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3a2.8 2.8 0 0 0-.9 2.1c0 1.2.9 2.4 1 2.6.1.2 1.8 2.7 4.3 3.8 1.6.7 2.2.7 3 .6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.2Z"/></svg></a>
 
 <script defer src="assets/vendor/gsap.min.js"></script>
 <script defer src="assets/vendor/ScrollTrigger.min.js"></script>
-<script defer src="assets/ui.js?v=0cbfc79bd0"></script>
-<script type="module" src="assets/world.26ae2d5a0c.js"></script>
+<script defer src="assets/ui.js?v=044bf84242"></script>
+<script type="module" src="assets/world.6a9731b32f.js"></script>
 </body>
 </html>
